@@ -8,9 +8,9 @@
 
 |          |                                                                        |
 | -------- | ---------------------------------------------------------------------- |
-| Unity    | Unity 2022.3 LTS, Unity 6000.0 LTS, Unity 6000.3 LTS, Unity 6000.7 LTS |
+| Unity    | ![Unity2022.3](https://img.shields.io/badge/2022.3%20LTS-black?logo=unity), ![Unity6000.0](https://img.shields.io/badge/6000.0%20LTS-black?logo=unity), ![Unity6000.3](https://img.shields.io/badge/6000.3%20LTS-black?logo=unity), ![Unity6000.7](https://img.shields.io/badge/6000.7%20LTS-black?logo=unity) |
 | 入口场景 | `Assets/GameJam/BuiltIn/Scenes/Scene_Launch.unity`                     |
-| 许可证   | MIT，仅覆盖源码，见[第 7 节](#7-许可证)                                |
+| 许可证   | MIT，见[第 7 节](#7-许可证)                                |
 
 以 `Assets/` 开头的路径以 Unity 项目根 `GameJam/` 为基准。`DataTable/` 和 `Tools/` 在仓库根下。
 
@@ -33,12 +33,8 @@
 
 ## 1. 快速开始
 
-1. 用受支持的任一 LTS 编辑器打开 `GameJam/`，再打开 `Assets/GameJam/BuiltIn/Scenes/Scene_Launch.unity`，进 Play Mode。换到更新的 LTS 时，先把 `Packages/manifest.json` 里的 Unity 官方包升到该编辑器配套的版本号。
-2. 出 Player 包跑菜单 `Build/Pipeline/Run Selected Recipe/Release`，开发版用 `Development`。`BuildData.asset` 的依赖图会按序校验 Luban 产物、构建 Addressables 内容、再出 Player。不用另外去 Addressables 窗口手动构建，也不用单独跑 `check`。
-
-生成的 DataTable 代码、`.bytes` 和生成回执都已提交。只有改了 schema 或工作簿才需要重新生成，那一步要 .NET SDK 8.0+ 和同级 `unity_starter` 检出，因为 `DataTable/Luban/build_config.ini` 里的 `codegen_project` 指到那里。
-
-导入干净的标志是 `GameJam.AOT` 与 `GameJam.HotUpdate` 无编译错误，Play Mode 能走到标题界面，玩法场景播放开场视频、打开 HUD 与 BattleInfo，并运行 `Dialogue_Test` 对话节点。
+1. 用受支持的任一 LTS 编辑器打开 `GameJam/`，再打开 `Assets/GameJam/BuiltIn/Scenes/Scene_Launch.unity`，进 Play Mode。换不同版本的 Unity LTS 时，请确认 `Packages/manifest.json` 里的 Unity 官方包升到该编辑器配套的版本号。
+2. 打包版本菜单 `Build/Pipeline/Run Selected Recipe/Release`，开发版用 `Development`。`BuildData.asset` 的依赖图会按序校验 Luban 产物、构建 Addressables 内容、再出 Player。不用另外去 Addressables 窗口手动构建，也不用单独跑 `check`。
 
 ## 2. 启动流程
 
@@ -54,7 +50,7 @@ flowchart LR
     G --> H
 ```
 
-`Scene_Launch` 是 AOT 的入口场景，由 Navigathena 作为场景管理方案以及游戏流程方案，与 HotUpdate 设计分离。在常见的商业项目中，启动场景后可能需要接入公司的 SDK，包括登录、支付、统计或版权放的统计SDK等，这部分不一定是可以热更新的且每个公司的 SDK 内容可能有所不同，本仓库作者认为不应该将复杂的流程设计在 Launch 场景。
+`Scene_Launch` 是 AOT 的入口场景，由 Navigathena 作为场景管理方案以及游戏流程方案，与 HotUpdate 设计分离。在常见的商业项目中，启动场景后可能需要接入公司的 SDK，包括登录、支付、统计或版权方的统计SDK等，这部分不一定是可以热更新的且每个公司的 SDK 内容可能有所不同，本仓库作者认为不应该将复杂的流程设计在 Launch 场景。
 
 `Scene_Initial` 作为项目的标准流程初始化场景，全项目应仅进入一次，启动器为 `AssetResolver`, 其 Prefab 设计为可插拔设计，可以灵活的编辑所需的服务组合（比如 `Cheat`、`Debug` 等模块可以在正式版中通过修改 Prefab 以及移除 `_CHEAT` 目录干净移除）,由 `GameBootstrap.EnsureFoundationAsync` 进行初始化和校验。
 

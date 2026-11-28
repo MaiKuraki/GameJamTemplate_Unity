@@ -8,9 +8,9 @@ It is also a short usage guide for [UnityStarter](https://github.com/MaiKuraki/U
 
 | | |
 | --- | --- |
-| Unity | Unity 2022.3 LTS, Unity 6000.0 LTS, Unity 6000.3 LTS, Unity 6000.7 LTS |
+| Unity | ![Unity2022.3](https://img.shields.io/badge/2022.3%20LTS-black?logo=unity), ![Unity6000.0](https://img.shields.io/badge/6000.0%20LTS-black?logo=unity), ![Unity6000.3](https://img.shields.io/badge/6000.3%20LTS-black?logo=unity), ![Unity6000.7](https://img.shields.io/badge/6000.7%20LTS-black?logo=unity) |
 | Entry scene | `Assets/GameJam/BuiltIn/Scenes/Scene_Launch.unity` |
-| License | MIT for source code. See [§7](#7-license) |
+| License | MIT. See [§7](#7-license) |
 
 Paths beginning with `Assets/` are relative to the Unity project root `GameJam/`. `DataTable/` and `Tools/` live at the repository root.
 
@@ -33,12 +33,8 @@ Paths beginning with `Assets/` are relative to the Unity project root `GameJam/`
 
 ## 1. Getting started
 
-1. Open `GameJam/` with any supported LTS editor, open `Assets/GameJam/BuiltIn/Scenes/Scene_Launch.unity` and enter Play Mode. When moving to a newer LTS line, first update the Unity packages in `Packages/manifest.json` to the versions shipped with that editor.
-2. To build a Player, run `Build/Pipeline/Run Selected Recipe/Release`, or `Development` for a development build. The `BuildData.asset` graph validates Luban output, builds Addressables content, then produces the Player in that order. No separate Addressables build and no manual `check` step are needed.
-
-Generated DataTable code, `.bytes` files and the generation receipt are committed. Regeneration is needed only when schemas or workbooks change. It requires .NET SDK 8.0+ and a sibling `unity_starter` checkout, because `codegen_project` in `DataTable/Luban/build_config.ini` points there.
-
-A clean import compiles `GameJam.AOT` and `GameJam.HotUpdate` without errors. Play Mode reaches the title screen; the gameplay scene plays the intro video, opens HUD and BattleInfo, and runs the `Dialogue_Test` Yarn node.
+1. Open `GameJam/` with any supported LTS editor, open `Assets/GameJam/BuiltIn/Scenes/Scene_Launch.unity` and enter Play Mode. When switching between Unity LTS versions, verify that the Unity packages in `Packages/manifest.json` match the versions shipped with that editor.
+2. Release builds use `Build/Pipeline/Run Selected Recipe/Release`; development builds use `Development`. The `BuildData.asset` graph validates Luban output, builds Addressables content, then produces the Player in that order. No separate Addressables build and no manual `check` step are needed.
 
 ## 2. Startup flow
 
@@ -54,7 +50,7 @@ flowchart LR
     G --> H
 ```
 
-`Scene_Launch` is the AOT entry scene. Navigathena provides scene management and game flow. This scene is separate from the hot-update design. Commercial projects often integrate company SDKs after startup, such as authentication, payment or analytics. Those integrations are not necessarily hot-updatable and differ between companies, so complex flow design stays out of the launch scene.
+`Scene_Launch` is the AOT entry scene. Navigathena provides scene management and game flow. This scene is separate from the hot-update design. Commercial projects often integrate company SDKs after startup, such as authentication, payment, analytics or publisher analytics SDKs. Those integrations are not necessarily hot-updatable and differ between companies, so complex flow design stays out of the launch scene.
 
 `Scene_Initial` is the standard initialization scene and is entered once. `AssetResolver` is the bootstrapper. Its prefab is a pluggable service composition: modules such as `Cheat` and `Debug` can be removed from a release build by editing the prefab and deleting `_CHEAT`. `GameBootstrap.EnsureFoundationAsync` initializes and validates the foundation.
 
