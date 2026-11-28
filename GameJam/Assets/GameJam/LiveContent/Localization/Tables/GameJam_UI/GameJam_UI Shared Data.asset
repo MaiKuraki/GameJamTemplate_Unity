@@ -1,0 +1,157 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5b11a58205ec3474ca216360e9fa74a8, type: 3}
+  m_Name: GameJam_UI Shared Data
+  m_EditorClassIdentifier: Unity.Localization::UnityEngine.Localization.Tables.SharedTableData
+  m_TableCollectionName: GameJam_UI
+  m_TableCollectionNameGuidString: 98195ddd5699d794c99c60b3a8474324
+  m_Entries:
+  - m_Id: 1321802706944
+    m_Key: LANGUAGE
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1531501129728
+    m_Key: CONFIRM
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1580515766272
+    m_Key: CANCEL
+    m_Metadata:
+      m_Items: []
+  - m_Id: 203955834761216
+    m_Key: 'NEW_GAME
+
+'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 204026932408320
+    m_Key: CONTINUE_PLAY
+    m_Metadata:
+      m_Items: []
+  - m_Id: 204398929424384
+    m_Key: EXIT_GAME
+    m_Metadata:
+      m_Items: []
+  - m_Id: 204475479666688
+    m_Key: 'TUTORIAL
+
+'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 204637358829568
+    m_Key: CREDITS
+    m_Metadata:
+      m_Items: []
+  - m_Id: 204796775936000
+    m_Key: GAME_VERSION
+    m_Metadata:
+      m_Items: []
+  - m_Id: 204958587990016
+    m_Key: PROGRESS
+    m_Metadata:
+      m_Items: []
+  - m_Id: 205031023620096
+    m_Key: LOADING
+    m_Metadata:
+      m_Items: []
+  - m_Id: 205119154335744
+    m_Key: SETTINGS
+    m_Metadata:
+      m_Items: []
+  - m_Id: 406787389173760
+    m_Key: BACK_GAME
+    m_Metadata:
+      m_Items: []
+  - m_Id: 406808176144384
+    m_Key: RETURN_TO_TITLE
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1248393809932288
+    m_Key: AUDIO
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1248619987775488
+    m_Key: GRAPHICS
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1249183509295104
+    m_Key: AUDIO_VOLUME_MASTER
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1249392117198848
+    m_Key: AUDIO_VOLUME_MUSIC
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1249441148612608
+    m_Key: AUDIO_VOLUME_SFX
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1249481422319616
+    m_Key: AUDIO_VOLUME_NPC_VOICE
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1646563379425280
+    m_Key: GRAPHICS_QUALITY_HIGH_FIDELITY
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1646805441097728
+    m_Key: GRAPHICS_QUALITY_BALANCED
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1646865016991744
+    m_Key: GRAPHICS_QUALITY_PERFORMANT
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1784894792708096
+    m_Key: GRAPHICS_VSYNC_NONE
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1784962899816448
+    m_Key: GRAPHICS_VSYNC_EVERY_VBLANK
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1810693814005760
+    m_Key: GRAPHICS_QUALITY
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1810808276561920
+    m_Key: GRAPHICS_VSYNC
+    m_Metadata:
+      m_Items: []
+  - m_Id: 3429725067587584
+    m_Key: MOVIE_LONGPRESS_SKIP
+    m_Metadata:
+      m_Items: []
+  - m_Id: 3433917249269760
+    m_Key: BACK
+    m_Metadata:
+      m_Items: []
+  - m_Id: 4000000000000001
+    m_Key: INPUT_DEVICE_CURRENT_KEYBOARD_MOUSE
+    m_Metadata:
+      m_Items: []
+  - m_Id: 4000000000000002
+    m_Key: INPUT_DEVICE_CURRENT_GAMEPAD
+    m_Metadata:
+      m_Items: []
+  m_Metadata:
+    m_Items: []
+  m_KeyGenerator:
+    rid: 158627835578155335
+  references:
+    version: 2
+    RefIds:
+    - rid: 158627835578155335
+      type: {class: DistributedUIDGenerator, ns: UnityEngine.Localization.Tables,
+        asm: Unity.Localization}
+      data:
+        m_CustomEpoch: 1767937870132

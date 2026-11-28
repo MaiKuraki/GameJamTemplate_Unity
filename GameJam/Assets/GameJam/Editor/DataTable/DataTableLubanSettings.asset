@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c20d34f1842bf0d448075c85b14b87a4, type: 3}
+  m_Name: DataTableLubanSettings
+  m_EditorClassIdentifier: CycloneGames.DataTable.Unity.Editor::CycloneGames.DataTable.Unity.Editor.DataTableLubanSettings
+  schemaVersion: 1
+  buildConfigurationPath: ../DataTable/Luban/build_config.ini
+  defaultProfileName: client
+  refreshAssetsAfterSuccess: 1
+  maximumCapturedOutputCharacters: 1048576

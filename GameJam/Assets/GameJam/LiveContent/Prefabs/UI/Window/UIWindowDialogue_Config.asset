@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e0ed2f4a7fe492f449faba41c737e4b7, type: 3}
+  m_Name: UIWindowDialogue_Config
+  m_EditorClassIdentifier: CycloneGames.UIFramework.Runtime::CycloneGames.UIFramework.Runtime.UIWindowConfiguration
+  windowId: UIWindowDialogue
+  source: 2
+  windowPrefab: {fileID: 0}
+  prefabAssetRef:
+    m_Location: Assets/GameJam/LiveContent/Prefabs/UI/Window/UIWindowDialogue.prefab
+    m_GUID: b4e6aa991e9c98143afb2579dbb76e88
+  prefabLocation: 
+  layer: {fileID: 11400000, guid: 3b6e915efd5ac4b4c9df11e787ea3495, type: 2}
+  priority: 0
+  isSceneBound: 0
+  subCanvasPolicy: 2

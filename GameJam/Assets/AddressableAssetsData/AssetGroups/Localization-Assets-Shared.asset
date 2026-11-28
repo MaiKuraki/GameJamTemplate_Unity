@@ -1,0 +1,44 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbb281ee3bf0b054c82ac2347e9e782c, type: 3}
+  m_Name: Localization-Assets-Shared
+  m_EditorClassIdentifier: Unity.Addressables.Editor::UnityEditor.AddressableAssets.Settings.AddressableAssetGroup
+  m_GroupName: Localization-Assets-Shared
+  m_GUID: f75d1f5689e5b58429ee1ddfa847dfb3
+  m_SerializeEntries:
+  - m_GUID: 09fe53f610a834b49974cd3f9f45ed0c
+    m_Address: Assets/GameJam/LiveContent/Localization/Tables/GameJam_Dialogue/GameJam_Dialogue
+      Shared Data.asset
+    m_ReadOnly: 1
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 7b1a94369d58c534c91f4fcfbb4525a8
+    m_Address: Assets/GameJam/LiveContent/Localization/Tables/GameJam_TwoStepConfirmation/GameJam_TwoStepConfirmation
+      Shared Data.asset
+    m_ReadOnly: 1
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 98195ddd5699d794c99c60b3a8474324
+    m_Address: Assets/GameJam/LiveContent/Localization/Tables/GameJam_UI/GameJam_UI
+      Shared Data.asset
+    m_ReadOnly: 1
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  m_ReadOnly: 1
+  m_Settings: {fileID: 11400000, guid: 30c338e41cd211744be0bf531d7e5bb7, type: 2}
+  m_SchemaSet:
+    m_Schemas:
+    - {fileID: 11400000, guid: 5ef10f5295479b0478857c91fb20b9b4, type: 2}
+    - {fileID: 11400000, guid: 0d784be4bcc0b994189c44305a95b561, type: 2}
+    m_SchemaDisplayOrder: []
+  m_IncludeInBuild: 1
+  m_IncludeInBuildMigrated: 1

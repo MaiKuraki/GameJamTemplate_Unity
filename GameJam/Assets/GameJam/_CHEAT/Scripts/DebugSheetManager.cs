@@ -1,0 +1,275 @@
+using System;
+using System.Reflection;
+using Cysharp.Threading.Tasks;
+using IngameDebugConsole;
+using UnityDebugSheet;
+using UnityDebugSheet.Runtime.Extensions.IngameDebugConsole;
+using UnityDebugSheet.Runtime.Extensions.Unity;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace GameJam.Cheat.Runtime
+{
+    public class DebugSheetManager : MonoBehaviour
+    {
+        private const int DebugSheetWaitFrameCount = 30;
+
+        private DebugPage _debugPageRoot;
+        private Canvas _debugCanvas;
+        private CanvasGroup _debugCanvasGroup;
+        private bool _isFpsVisible = true;
+
+        public static DebugSheetManager Instance { get; private set; }
+
+        [SerializeField] private bool _singleton = true;
+
+        private void Awake()
+        {
+            if (!_singleton)
+            {
+                return;
+            }
+
+            if (Instance != null && Instance != this)
+            {
+                Destroy(gameObject);
+                return;
+            }
+
+            Instance = this;
+            DontDestroyOnLoad(gameObject);
+            GameCheat.Initialize();
+        }
+
+        private void Start()
+        {
+            InitializeAsync().Forget();
+        }
+
+        private void OnDestroy()
+        {
+            GameCheat.Shutdown();
+            if (Instance == this)
+            {
+                Instance = null;
+            }
+        }
+
+        private async UniTask InitializeAsync()
+        {
+            try
+            {
+                if (!await WaitForDebugSheetAsync())
+                {
+                    return;
+                }
+
+                if (!PrepareDebugCanvasForInitialization())
+                {
+                    return;
+                }
+
+                _debugPageRoot = DebugSheet.Instance.GetOrCreateInitialPage();
+                if (_debugPageRoot == null)
+                {
+                    Debug.LogError("[DebugSheetManager] GetOrCreateInitialPage returned null - buttons will not be registered.");
+                    return;
+                }
+
+                TryAddButton("Toggle FPS", () =>
+                {
+                    _isFpsVisible = !_isFpsVisible;
+                    SetFPSVisibility(_isFpsVisible);
+                });
+
+                var debugLogManager = FindDebugLogManager();
+                if (debugLogManager != null)
+                {
+                    TryAddPageLinkButton<IngameDebugConsoleDebugPage>("In-Game Console Debug",
+                        onLoad: x => x.page.Setup(debugLogManager));
+                }
+                else
+                {
+                    TryAddButton("In-Game Console Debug", () =>
+                        Debug.LogError("[DebugSheetManager] DebugLogManager is missing - cannot open In-Game Console Debug page."));
+                }
+
+                // Commercial, optional: the page is only offered when the package is present.
+                if (ProximaBridge.IsAvailable)
+                {
+                    TryAddPageLinkButton<ProximaDebugPage>("Proxima Remote Debug",
+                        onLoad: x => x.page.Setup(ProximaBridge.GetOrCreateInspector()));
+                }
+
+                TryAddPageLinkButton<GameJamScreenDebugPage>("Screen");
+                TryAddPageLinkButton<SystemInfoDebugPage>("System Info");
+                TryAddButton("Cheat Ping", () => GameCheat.Publish(GameCheat.Ping));
+
+                Debug.Log($"[DebugSheetManager] Buttons registered. Total cells: {_debugPageRoot.ItemInfos.Count}");
+
+                await FinalizeDebugCanvasInitialization();
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError($"[DebugSheetManager] Initialization failed: {ex}");
+            }
+        }
+
+        private async UniTask<bool> WaitForDebugSheetAsync()
+        {
+            for (int i = 0; i < DebugSheetWaitFrameCount && DebugSheet.Instance == null; i++)
+            {
+                await UniTask.Yield(PlayerLoopTiming.Update, destroyCancellationToken);
+            }
+
+            if (DebugSheet.Instance != null)
+            {
+                return true;
+            }
+
+            Debug.LogError("[DebugSheetManager] DebugSheet.Instance is null - buttons will not be registered.");
+            return false;
+        }
+
+        private bool PrepareDebugCanvasForInitialization()
+        {
+            var debugSheet = DebugSheet.Instance;
+            if (debugSheet == null)
+            {
+                Debug.LogError("[DebugSheetManager] DebugSheet.Instance is null - canvas cannot be prepared.");
+                return false;
+            }
+
+            Transform debugTransform = debugSheet.transform;
+            _debugCanvas = debugTransform != null ? debugTransform.GetComponent<Canvas>() : null;
+
+            if (_debugCanvas == null)
+            {
+                Debug.LogError("[DebugSheetManager] DebugSheet canvas is missing.");
+                return false;
+            }
+
+            _debugCanvasGroup = _debugCanvas.GetComponent<CanvasGroup>();
+            if (_debugCanvasGroup == null)
+            {
+                _debugCanvasGroup = _debugCanvas.gameObject.AddComponent<CanvasGroup>();
+            }
+
+            _debugCanvasGroup.alpha = 0f;
+            _debugCanvasGroup.interactable = false;
+            _debugCanvasGroup.blocksRaycasts = false;
+            _debugCanvas.enabled = true;
+            Canvas.ForceUpdateCanvases();
+            return true;
+        }
+
+        private void TryAddButton(string text, Action clicked)
+        {
+            try
+            {
+                _debugPageRoot.AddButton(text, clicked: clicked);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError($"[DebugSheetManager] Failed to add button '{text}': {ex}");
+            }
+        }
+
+        private void TryAddPageLinkButton<TPage>(string text, Action<(string pageId, TPage page)> onLoad = null)
+            where TPage : DebugPageBase
+        {
+            try
+            {
+                _debugPageRoot.AddPageLinkButton(text, onLoad: onLoad);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError($"[DebugSheetManager] Failed to add page link button '{text}': {ex}");
+            }
+        }
+
+        private static DebugLogManager FindDebugLogManager()
+        {
+            var manager = DebugLogManager.Instance;
+            if (manager != null)
+            {
+                return manager;
+            }
+
+            return UnityEngine.Object.FindAnyObjectByType<DebugLogManager>();
+        }
+
+        /// <summary>
+        /// FPSCounter is an optional diagnostic component, resolved by reflection so a build without
+        /// CycloneGames.Utility simply loses the toggle instead of logging errors.
+        /// </summary>
+        private void SetFPSVisibility(bool isVisible)
+        {
+            Type fpsType = Type.GetType("CycloneGames.Utility.Runtime.FPSCounter, CycloneGames.Utility.Runtime")
+                           ?? Type.GetType("CycloneGames.Utility.Runtime.FPSCounter, Assembly-CSharp");
+            if (fpsType == null) return;
+
+            UnityEngine.Object[] counters = UnityEngine.Object.FindObjectsByType(fpsType, FindObjectsSortMode.None);
+            if (counters.Length == 0) return;
+
+            try
+            {
+                // Current package: SetVisible(bool) / IsVisible property. Older builds: IsVisible field.
+                MethodInfo setter = fpsType.GetMethod(
+                    "SetVisible", BindingFlags.Public | BindingFlags.Instance,
+                    null, new[] { typeof(bool) }, null);
+                if (setter != null)
+                {
+                    foreach (UnityEngine.Object counter in counters) setter.Invoke(counter, new object[] { isVisible });
+                    return;
+                }
+
+                PropertyInfo property = fpsType.GetProperty("IsVisible", BindingFlags.Public | BindingFlags.Instance);
+                if (property != null && property.CanWrite)
+                {
+                    foreach (UnityEngine.Object counter in counters) property.SetValue(counter, isVisible);
+                    return;
+                }
+
+                FieldInfo field = fpsType.GetField("IsVisible", BindingFlags.Public | BindingFlags.Instance);
+                if (field != null)
+                {
+                    foreach (UnityEngine.Object counter in counters) field.SetValue(counter, isVisible);
+                }
+            }
+            catch (Exception)
+            {
+                // Optional diagnostic component: silently disabled.
+            }
+        }
+
+        private async UniTask FinalizeDebugCanvasInitialization()
+        {
+            await UniTask.Yield(PlayerLoopTiming.Update, destroyCancellationToken);
+            Canvas.ForceUpdateCanvases();
+            _debugPageRoot?.Reload();
+
+            await UniTask.Yield(PlayerLoopTiming.LastPostLateUpdate, destroyCancellationToken);
+            Canvas.ForceUpdateCanvases();
+            _debugPageRoot?.Reload();
+
+            if (_debugCanvas != null)
+            {
+                _debugCanvas.enabled = true;
+            }
+
+            if (_debugCanvasGroup != null)
+            {
+                _debugCanvasGroup.alpha = 1f;
+                _debugCanvasGroup.interactable = true;
+                _debugCanvasGroup.blocksRaycasts = true;
+            }
+
+            Debug.Log($"[DebugSheetManager] Debug sheet initialized, canvas valid: {_debugCanvas != null}, enabled: {_debugCanvas?.enabled}, total cells: {_debugPageRoot?.ItemInfos.Count}");
+        }
+    }
+}

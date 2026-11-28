@@ -1,0 +1,70 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbb281ee3bf0b054c82ac2347e9e782c, type: 3}
+  m_Name: GameJam
+  m_EditorClassIdentifier: Unity.Addressables.Editor::UnityEditor.AddressableAssets.Settings.AddressableAssetGroup
+  m_GroupName: GameJam
+  m_Data:
+    m_SerializedData: []
+  m_GUID: 713c6bad44f033d4b8d9065cdb5ec0c3
+  m_SerializeEntries:
+  - m_GUID: 241011a64010dce4f8f6de36dcf60d4b
+    m_Address: Assets/GameJam/LiveContent/DataTable
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 883c3cec5f4d60442b5adbcbcbf95f57
+    m_Address: Assets/GameJam/LiveContent/Art/Textures/kenney_input_prompts
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 9e04726d0ec146745b3d7cdc9c76e847
+    m_Address: Assets/GameJam/_PROTO
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: b0a5eacaffd98404081b8e47e49e0dca
+    m_Address: Assets/GameJam/LiveContent/Scenes
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: b9899a1c532ea1745aa2f934775ade6a
+    m_Address: Assets/GameJam/_CHEAT
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: d61986548dce1894987e5e7f381b1c77
+    m_Address: Assets/GameJam/LiveContent/Prefabs
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: db40818ecd3430043a89ff34e5f81b28
+    m_Address: Assets/GameJam/LiveContent/Scenes/Transition/Scene_GridWipe.unity
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: e4b330b77a6f0534aa88f420e20a40f9
+    m_Address: Assets/GameJam/LiveContent/Dialogue
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: e5044fe587f9aec4ea1ac8afea9dbd76
+    m_Address: Assets/GameJam/LiveContent/Config
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  m_ReadOnly: 0
+  m_Settings: {fileID: 11400000, guid: 30c338e41cd211744be0bf531d7e5bb7, type: 2}
+  m_SchemaSet:
+    m_Schemas:
+    - {fileID: 11400000, guid: ff49163b246246c4ca9913ae81c3b94c, type: 2}
+    - {fileID: 11400000, guid: da2dd4ef09041534fa36eedc7adea545, type: 2}

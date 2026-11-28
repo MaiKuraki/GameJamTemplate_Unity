@@ -1,0 +1,12 @@
+{
+    "projectFileVersion": 3,
+    "sourceFiles": [
+        "**/*.yarn"
+    ],
+    "localisation": {
+        "zh-CN": {}
+    },
+    "baseLanguage": "zh-CN",
+    "compilerOptions": {},
+    "definitionsFiles": []
+}

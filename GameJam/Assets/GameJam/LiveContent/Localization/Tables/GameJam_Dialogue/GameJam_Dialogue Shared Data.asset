@@ -1,0 +1,131 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5b11a58205ec3474ca216360e9fa74a8, type: 3}
+  m_Name: GameJam_Dialogue Shared Data
+  m_EditorClassIdentifier: Unity.Localization::UnityEngine.Localization.Tables.SharedTableData
+  m_TableCollectionName: GameJam_Dialogue
+  m_TableCollectionNameGuidString: 09fe53f610a834b49974cd3f9f45ed0c
+  m_Entries:
+  - m_Id: 114661044224
+    m_Key: line:DL_Test_Q_1
+    m_Metadata:
+      m_Items:
+      - rid: 2171606224624156925
+  - m_Id: 114661044225
+    m_Key: line:DL_Test_A_1_1
+    m_Metadata:
+      m_Items:
+      - rid: 2171606224624156926
+  - m_Id: 114661044226
+    m_Key: line:DL_Test_A_1_2
+    m_Metadata:
+      m_Items:
+      - rid: 2171606224624156927
+  - m_Id: 114661044227
+    m_Key: line:DL_Test_Q_2
+    m_Metadata:
+      m_Items:
+      - rid: 2171606224624156928
+  - m_Id: 114661044228
+    m_Key: line:DL_Test_A_2_1
+    m_Metadata:
+      m_Items:
+      - rid: 2171606224624156929
+  - m_Id: 114661044229
+    m_Key: line:DL_Test_A_2_2
+    m_Metadata:
+      m_Items:
+      - rid: 2171606224624156930
+  - m_Id: 114661044230
+    m_Key: line:DL_Test_ED_1
+    m_Metadata:
+      m_Items:
+      - rid: 2171606224624156931
+  - m_Id: 114661044231
+    m_Key: line:DL_Test_ED_2
+    m_Metadata:
+      m_Items:
+      - rid: 2171606224624156932
+  - m_Id: 114661044232
+    m_Key: line:DL_Test_ED_3
+    m_Metadata:
+      m_Items:
+      - rid: 2171606224624156933
+  - m_Id: 21802010324992
+    m_Key: line:047931e
+    m_Metadata:
+      m_Items:
+      - rid: 2171606224624156940
+  m_Metadata:
+    m_Items: []
+  m_KeyGenerator:
+    rid: 2171606224624156923
+  references:
+    version: 2
+    RefIds:
+    - rid: 2171606224624156923
+      type: {class: DistributedUIDGenerator, ns: UnityEngine.Localization.Tables,
+        asm: Unity.Localization}
+      data:
+        m_CustomEpoch: 1768633782274
+    - rid: 2171606224624156925
+      type: {class: LineMetadata, ns: Yarn.Unity.UnityLocalization, asm: YarnSpinner.Unity}
+      data:
+        nodeName: Dialogue_Test
+        tags:
+        - lastline
+    - rid: 2171606224624156926
+      type: {class: LineMetadata, ns: Yarn.Unity.UnityLocalization, asm: YarnSpinner.Unity}
+      data:
+        nodeName: Dialogue_Test
+        tags: []
+    - rid: 2171606224624156927
+      type: {class: LineMetadata, ns: Yarn.Unity.UnityLocalization, asm: YarnSpinner.Unity}
+      data:
+        nodeName: Dialogue_Test
+        tags: []
+    - rid: 2171606224624156928
+      type: {class: LineMetadata, ns: Yarn.Unity.UnityLocalization, asm: YarnSpinner.Unity}
+      data:
+        nodeName: Q2
+        tags:
+        - lastline
+    - rid: 2171606224624156929
+      type: {class: LineMetadata, ns: Yarn.Unity.UnityLocalization, asm: YarnSpinner.Unity}
+      data:
+        nodeName: Q2
+        tags: []
+    - rid: 2171606224624156930
+      type: {class: LineMetadata, ns: Yarn.Unity.UnityLocalization, asm: YarnSpinner.Unity}
+      data:
+        nodeName: Q2
+        tags: []
+    - rid: 2171606224624156931
+      type: {class: LineMetadata, ns: Yarn.Unity.UnityLocalization, asm: YarnSpinner.Unity}
+      data:
+        nodeName: Ending_1
+        tags: []
+    - rid: 2171606224624156932
+      type: {class: LineMetadata, ns: Yarn.Unity.UnityLocalization, asm: YarnSpinner.Unity}
+      data:
+        nodeName: Ending_2
+        tags: []
+    - rid: 2171606224624156933
+      type: {class: LineMetadata, ns: Yarn.Unity.UnityLocalization, asm: YarnSpinner.Unity}
+      data:
+        nodeName: Ending_3
+        tags: []
+    - rid: 2171606224624156940
+      type: {class: LineMetadata, ns: Yarn.Unity.UnityLocalization, asm: YarnSpinner.Unity}
+      data:
+        nodeName: Dialogue_Intro
+        tags: []

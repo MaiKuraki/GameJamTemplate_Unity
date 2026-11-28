@@ -1,0 +1,25 @@
+{
+    "name": "GameJam.AOT",
+    "rootNamespace": "",
+    "references": [
+        "UniTask",
+        "R3.Unity",
+        "MackySoft.Navigathena",
+        "MackySoft.Navigathena.SceneManagement",
+        "MackySoft.Navigathena.SceneManagement.Addressables",
+        "CycloneGames.AssetManagement.Runtime",
+        "CycloneGames.AssetManagement.Runtime.CacheRetention",
+        "CycloneGames.AssetManagement.Runtime.Providers.Addressables",
+        "CycloneGames.AssetManagement.Runtime.Integrations.Navigathena",
+        "CycloneGames.Utility.Runtime"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

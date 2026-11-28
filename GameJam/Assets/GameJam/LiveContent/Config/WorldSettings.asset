@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 950828dd1b813e94bbe7d4509357a651, type: 3}
+  m_Name: WorldSettings
+  m_EditorClassIdentifier: CycloneGames.GameplayFramework.Runtime::CycloneGames.GameplayFramework.Runtime.WorldSettings
+  gameModeClass: {fileID: 7481131991912440961, guid: 629866cc948623f40a8b16ec0e0b0f45,
+    type: 3}
+  playerControllerClass: {fileID: 288858445100127817, guid: c3e1e1f0cdddb00458d749b9fcb770c9,
+    type: 3}
+  pawnClass: {fileID: 6603143655434888934, guid: d20849f61eea73e48a70c708750d558b,
+    type: 3}
+  playerStateClass: {fileID: 8069250716977572815, guid: eb6f3ea3649ebe04f861cc7ea363ef61,
+    type: 3}
+  cameraManagerClass: {fileID: 4568986007997892848, guid: 4bf54db8fc10dd643be58c75439cf63b,
+    type: 3}
+  spectatorPawnClass: {fileID: 1277076832802947482, guid: f0f3cf1a43b1d9b4e82f50c66316f96c,
+    type: 3}

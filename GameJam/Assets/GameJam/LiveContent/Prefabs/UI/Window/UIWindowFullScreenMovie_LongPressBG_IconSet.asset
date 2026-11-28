@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e73f2e4a852ff854d8cbca73ff931cb6, type: 3}
+  m_Name: UIWindowFullScreenMovie_LongPressBG_IconSet
+  m_EditorClassIdentifier: 
+  iconSource: 1
+  keyboardMouseIcon:
+    direct: {fileID: 0}
+    keySource: 0
+    key: 
+    assetPath: Assets/GameJam/LiveContent/Art/Textures/kenney_input_prompts/Keyboard_Mouse/keyboard-&-mouse_sheet_double.png
+    assetGuid: 056a4a9967dc4b0498648ad8d207157b
+    subAssetName: keyboard-&-mouse_sheet_double_84
+    localFileId: 0
+  gamepadIcon:
+    direct: {fileID: 0}
+    keySource: 0
+    key: 
+    assetPath: Assets/GameJam/LiveContent/Art/Textures/kenney_input_prompts/Xbox_Series/xbox-series_sheet_double.png
+    assetGuid: 823953d41950f61498c21839963932b4
+    subAssetName: xbox-series_sheet_double_96
+    localFileId: 0
+  touchIcon:
+    direct: {fileID: 0}
+    keySource: 0
+    key: 
+    assetPath: 
+    assetGuid: 
+    subAssetName: 
+    localFileId: 0
+  layoutIcons: []
+  controlIcons: []

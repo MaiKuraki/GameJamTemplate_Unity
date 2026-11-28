@@ -1,0 +1,33 @@
+﻿title: Dialogue_Test
+tags:
+---
+1号选手: 你瞅啥？  #line:DL_Test_Q_1
+    -> 瞅你咋地？   #line:DL_Test_A_1_1
+        <<jump Q2>>
+    -> 对不起，妹瞅啥。 #line:DL_Test_A_1_2
+        <<jump Ending_1>>
+===
+
+title: Q2
+---
+1号选手: 再瞅一个试试？    #line:DL_Test_Q_2
+    -> 试试就逝世   #line:DL_Test_A_2_1
+        <<jump Ending_2>>
+    -> 梆梆两拳（先发制人） #line:DL_Test_A_2_2
+        <<jump Ending_3>>
+===
+
+title: Ending_1
+---
+双方选手各自转身离去。 #line:DL_Test_ED_1
+===
+
+title: Ending_2
+---
+你被1号选手打翻在地。   #line:DL_Test_ED_2
+===
+
+title: Ending_3
+---
+你投袭成功，占据先机，打完就跑。    #line:DL_Test_ED_3
+===

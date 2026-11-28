@@ -1,0 +1,50 @@
+{
+  "schema": "CycloneGames.DataTable.GenerationReceipt",
+  "version": 1,
+  "profile": "client",
+  "generation": "da1be08ae827965130742130e9ee57e44cce01097fe07c23eaea686f1e4269f7",
+  "toolSha256": "cc8e02031a990bc0ba204d85371ad39a26651ca8e1318b8c48ad8c2e8a4586e6",
+  "lubanSha256": "53a31b8a578981c9ff1447a227944545a90b8f4b2160872a0baeec9c7a534f1f",
+  "sourceHash": "c122f529306e9aefee8d48569ccff76eae5783cfd0c25c1aed0bc5d1aacb3b9c",
+  "schemaSha256": "9597861ff3533ea034f6263ca8f0d3a784275f9a563a7156c47e83e7ad7f4691",
+  "codeOutputSha256": "f9fd41eb28a8c904ce9218deb1527f72b6c5230221ad20789600c28b79da9024",
+  "dataOutputSha256": "6925fb870459c9562e0e1a0f7b3719b9741afd3fa949b11ba369ecec1c88f408",
+  "files": [
+    {
+      "root": "code",
+      "path": "Tables.cs",
+      "length": 755,
+      "sha256": "80c205042153ef52e5e2a3df32123b7bfc0d8fd2cac974676d3fe1f9e14f595d"
+    },
+    {
+      "root": "code",
+      "path": "Test/AccessFlag.cs",
+      "length": 592,
+      "sha256": "f55fb6d355d465654036734efe6b50b77bb82fc106b491556c1e26fd96d3a45e"
+    },
+    {
+      "root": "code",
+      "path": "Test/ETestQuality.cs",
+      "length": 810,
+      "sha256": "5102c2d89267e307d7745ecbbb90d148d0d83c1681d480771539933e0ce05c4a"
+    },
+    {
+      "root": "code",
+      "path": "Test/TbTestData.cs",
+      "length": 1707,
+      "sha256": "8c20ed2dbcf06f2e3f662bb5c0ff83895ae9398f14f7c553ded222d4a6830901"
+    },
+    {
+      "root": "code",
+      "path": "Test/TestData.cs",
+      "length": 1356,
+      "sha256": "66f887dba7cd78787de31da76900ff8c55bb5e1facba7e3cc8b95b5830bb113a"
+    },
+    {
+      "root": "data",
+      "path": "test_tbtestdata.bytes",
+      "length": 117,
+      "sha256": "ea40e02d4774fe39fb83ac330d570647f85c70e4aee5344f051d6138f6617df7"
+    }
+  ]
+}
