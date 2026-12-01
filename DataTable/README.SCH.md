@@ -14,6 +14,7 @@
 | `Luban/Defines/` | 预留定义目录，新增片段后要同步 `luban.conf` 的 `schemaFiles` |
 | `Luban/Generated/` | `server` 与 `all` profile 的输出根 |
 | `Luban/.cyclonegames-datatable-writer.lock/`、`Luban/.cyclonegames-datatable-transactions/` | 运行期目录，已被 gitignore，不要手工删除 |
+| `CycloneGames.DataTable.CodeGen/` | 随仓库 vendor 的 CodeGen 工具（`CycloneGames.DataTable.CodeGen.csproj`），驱动整条管线 |
 
 ## 工具链
 
@@ -23,7 +24,7 @@
 | Luban 身份 | `build_config.ini` 的 `executable_sha256` / `windows_executable_sha256` |
 | .NET SDK | 8.0+；`global.json` 最低 `8.0.100`，`rollForward: latestMajor` |
 | .NET 运行时 | 目标 `net8.0`，`RollForward=Major` |
-| CodeGen 项目 | `../../../unity_starter/.../CycloneGames.DataTable.CodeGen.csproj`，由 launcher 解析 |
+| CodeGen 项目 | `DataTable/CycloneGames.DataTable.CodeGen/CycloneGames.DataTable.CodeGen.csproj`（随仓库 vendor），由 launcher 解析 |
 
 Luban 可执行文件的 SHA-256 需要人工确认，替换工具时同时更新 `executable_version` 与两个 SHA-256。这条约束针对工具本身，与表格内容无关。
 
@@ -46,10 +47,10 @@ flowchart LR
 ```text
 F text   565f5d5ced476ed1a77c40778dba3e77ab4f33c43868f7a214a49bef164e22dc DataTable/Luban/build_config.ini
 F binary 689f5cd73af13015671925ad220b52b5a8152d0f39b16a5bb4d61811e2cbf85f DataTable/Luban/Datas/__enums__.xlsx
-R present Tooling/CodeGen/
+R present DataTable/CycloneGames.DataTable.CodeGen/
 ```
 
-外部 CodeGen 检出用固定 marker `Tooling/CodeGen`，换机器或换检出位置不影响哈希。
+CodeGen 工具随仓库 vendor，条目用仓库相对路径，换机器或换检出位置不影响哈希。
 
 改表格后直接重新生成，不需要改任何配置值。
 
@@ -59,7 +60,7 @@ R present Tooling/CodeGen/
 | --- | --- |
 | 改 `Datas/*.xlsx`、`luban.conf`、`Defines/`、`config/` | 变 |
 | 改 `build_config.ini`（含输出路径、超时） | 变 |
-| 改 `unity_starter` 里的 CodeGen 源码 | 变 |
+| 改 `DataTable/CycloneGames.DataTable.CodeGen` 里的 CodeGen 源码 | 变 |
 | 改 Unity 项目目录名、`Assets/` 下代码或场景 | 不变 |
 | 在 `Luban/` 根下增删脚本、改本文档 | 不变 |
 
@@ -130,7 +131,7 @@ launcher 从 `build_config.ini` 的 `codegen_project` 读取工具项目位置�
 
 ### CI
 
-生成阶段不需要 Unity，只需要 .NET SDK 和两个仓库的正确相对位置。
+生成阶段不需要 Unity，只需要 .NET SDK；CodeGen 工具已 vendor 在 `DataTable/CycloneGames.DataTable.CodeGen/`。
 
 ```mermaid
 flowchart LR
@@ -143,11 +144,23 @@ flowchart LR
 
 前置：
 
-1. 把 `CIGAGameJam2026` 与 `unity_starter` 检出到同一个父目录，保持 `../../../unity_starter/...` 可解析。
+1. 正常 clone 本仓库即可；CodeGen 工具已 vendor 在 `DataTable/CycloneGames.DataTable.CodeGen/`，无需额外步骤。
 2. 安装 .NET SDK 8.0+（`actions/setup-dotnet` 的 `8.0.x` 或 `10.0.x` 均可）。
 3. 不要并行跑两个写同一工作区的 job，管线有单写者锁。
 
 `Assets/Build/Editor/BuildPipeline/Integrations/DataTable/DataTablePrebuildGate.cs` 在 Player 构建前执行 `inspect`，把 `sourceHash` 与产物回执比对，不一致直接让构建失败，避免用过期表格出包。生成必须放在 Unity 进程启动之前，在构建回调里重写 `.cs` 会触发域重载并中断构建。
+
+## 上游同步
+
+CodeGen 工具 vendor 在 `CycloneGames.DataTable.CodeGen/`。上游 `CycloneGames.DataTable` 管线变更后，手动同步副本并重新验证：
+
+```bash
+DataTable/CycloneGames.DataTable.CodeGen/sync_from_upstream.sh                  # 按 GameJam/Packages/manifest.json pin 的 commit 拉取
+DataTable/CycloneGames.DataTable.CodeGen/sync_from_upstream.sh --commit <sha>   # 拉取指定的 UnityStarter commit
+DataTable/CycloneGames.DataTable.CodeGen/sync_from_upstream.sh --local <dir>    # 从本地 UnityStarter 检出拷贝
+```
+
+脚本拷贝源码后自动跑自测，并打印后续命令。确认 diff 后执行 `generate` + `check` 再提交。注意：vendored 副本过期不会被自动检测，`manifest.json` 里的 package pin 变更时记得跑同步脚本。
 
 ## 提交约定
 

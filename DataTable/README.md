@@ -14,6 +14,7 @@ Generation runs as a transaction: the pipeline verifies toolchain and inputs, bu
 | `Luban/Defines/` | Reserved definitions; new fragments must be added to `schemaFiles` |
 | `Luban/Generated/` | Output root for the `server` and `all` profiles |
 | `Luban/.cyclonegames-datatable-writer.lock/`, `Luban/.cyclonegames-datatable-transactions/` | Runtime directories, gitignored |
+| `CycloneGames.DataTable.CodeGen/` | Vendored CodeGen tool (`CycloneGames.DataTable.CodeGen.csproj`) that drives the pipeline |
 
 ## Toolchain
 
@@ -23,7 +24,7 @@ Generation runs as a transaction: the pipeline verifies toolchain and inputs, bu
 | Luban identity | `executable_sha256` / `windows_executable_sha256` in `build_config.ini` |
 | .NET SDK | 8.0+; `global.json` pins `8.0.100` with `rollForward: latestMajor` |
 | .NET runtime | Targets `net8.0` with `RollForward=Major` |
-| CodeGen project | `../../../unity_starter/.../CycloneGames.DataTable.CodeGen.csproj`, resolved by the launcher |
+| CodeGen project | `DataTable/CycloneGames.DataTable.CodeGen/CycloneGames.DataTable.CodeGen.csproj` (vendored in-repo), resolved by the launcher |
 
 The Luban executable hash still requires human confirmation. Replacing the tool means updating `executable_version` and both SHA-256 values. This constraint covers the tool, not workbook content.
 
@@ -46,10 +47,10 @@ The input set is fixed at six entries: `build_config.ini`, `luban.conf`, `Datas/
 ```text
 F text   565f5d5ced476ed1a77c40778dba3e77ab4f33c43868f7a214a49bef164e22dc DataTable/Luban/build_config.ini
 F binary 689f5cd73af13015671925ad220b52b5a8152d0f39b16a5bb4d61811e2cbf85f DataTable/Luban/Datas/__enums__.xlsx
-R present Tooling/CodeGen/
+R present DataTable/CycloneGames.DataTable.CodeGen/
 ```
 
-An external CodeGen checkout uses the fixed `Tooling/CodeGen` marker, so machine and checkout location do not affect the digest.
+The CodeGen tool is vendored in this repository, so digest entries use repository-relative paths and machine or checkout location do not affect the digest.
 
 Editing workbooks requires no configuration change; regenerate and commit.
 
@@ -59,7 +60,7 @@ Editing workbooks requires no configuration change; regenerate and commit.
 | --- | --- |
 | Edit `Datas/*.xlsx`, `luban.conf`, `Defines/`, `config/` | Changes |
 | Edit `build_config.ini`, including output paths or timeout | Changes |
-| Edit CodeGen sources under `unity_starter` | Changes |
+| Edit CodeGen sources under `DataTable/CycloneGames.DataTable.CodeGen` | Changes |
 | Rename the Unity project directory, edit code or scenes under `Assets/` | Unchanged |
 | Add or remove scripts under `Luban/`, edit this document | Unchanged |
 
@@ -128,7 +129,7 @@ Proceed only when `inspect` reports `canGenerate: true`. `generate` is transacti
 
 ### CI
 
-Generation needs no Unity, only the .NET SDK and both repositories in the expected sibling layout.
+Generation needs no Unity, only the .NET SDK; the CodeGen tool is vendored under `DataTable/CycloneGames.DataTable.CodeGen/`.
 
 ```mermaid
 flowchart LR
@@ -141,11 +142,23 @@ flowchart LR
 
 Prerequisites:
 
-1. Check out `CIGAGameJam2026` and `unity_starter` under the same parent directory so `../../../unity_starter/...` resolves.
+1. Clone this repository; the CodeGen tool is vendored under `DataTable/CycloneGames.DataTable.CodeGen/`, no extra setup required.
 2. Install .NET SDK 8.0+ (`8.0.x` or `10.0.x` from `actions/setup-dotnet`).
 3. Never run two jobs that write the same workspace; the pipeline holds a single-writer lock.
 
 `Assets/Build/Editor/BuildPipeline/Integrations/DataTable/DataTablePrebuildGate.cs` runs `inspect` before a Player build and compares `sourceHash` with the receipt. A mismatch fails the build instead of shipping stale data. Generation must happen before the Unity process starts; rewriting `.cs` inside a build callback triggers a domain reload and aborts the build.
+
+## Upstream sync
+
+The CodeGen tool is vendored under `CycloneGames.DataTable.CodeGen/`. When the upstream `CycloneGames.DataTable` pipeline changes, sync the copy and re-verify:
+
+```bash
+DataTable/CycloneGames.DataTable.CodeGen/sync_from_upstream.sh                  # fetch the commit pinned in GameJam/Packages/manifest.json
+DataTable/CycloneGames.DataTable.CodeGen/sync_from_upstream.sh --commit <sha>   # fetch an explicit UnityStarter commit
+DataTable/CycloneGames.DataTable.CodeGen/sync_from_upstream.sh --local <dir>    # copy from a local UnityStarter checkout
+```
+
+The script copies the sources, runs the tool self-tests, and prints the follow-up commands. Review the diff, run `generate` + `check`, and commit. A stale vendored copy is not detected automatically; run the sync whenever the package pin in `manifest.json` moves.
 
 ## What to commit
 
