@@ -1013,11 +1013,12 @@ namespace Build.Pipeline.Editor
 
         private static string ComputeHybridCLRSettingsHash()
         {
-            Type settingsUtilType = ReflectionCache.GetType("HybridCLR.Editor.SettingsUtil");
+            Type settingsUtilType = HybridCLRPackageApi.SettingsUtil;
             if (settingsUtilType == null)
             {
                 throw new InvalidOperationException(
-                    "HybridCLR SettingsUtil is unavailable while computing release-baseline compatibility.");
+                    "HybridCLR SettingsUtil is unavailable while computing release-baseline compatibility. "
+                    + HybridCLRPackageApi.DescribeResolution());
             }
 
             PropertyInfo property = ReflectionCache.GetProperty(
@@ -1042,11 +1043,12 @@ namespace Build.Pipeline.Editor
 
         private static string GetHybridCLRPackageIdentity()
         {
-            Type settingsUtilType = ReflectionCache.GetType("HybridCLR.Editor.SettingsUtil");
+            Type settingsUtilType = HybridCLRPackageApi.SettingsUtil;
             if (settingsUtilType == null)
             {
                 throw new InvalidOperationException(
-                    "HybridCLR SettingsUtil is unavailable while computing package identity.");
+                    "HybridCLR SettingsUtil is unavailable while computing package identity. "
+                    + HybridCLRPackageApi.DescribeResolution());
             }
 
             Assembly assembly = settingsUtilType.Assembly;
@@ -1078,7 +1080,12 @@ namespace Build.Pipeline.Editor
             Append(builder, PlayerSettings.GetManagedStrippingLevel(request.NamedTarget).ToString());
             Append(builder, PlayerSettings.GetIl2CppCompilerConfiguration(request.NamedTarget).ToString());
             Append(builder, PlayerSettings.stripEngineCode ? "1" : "0");
+#if UNITY_6000_7_OR_NEWER
+            // Unsafe code is always enabled from 6.7 on, so the setting no longer exists.
+            Append(builder, "1");
+#else
             Append(builder, PlayerSettings.allowUnsafeCode ? "1" : "0");
+#endif
             Append(builder, normalizedDefines);
             return ComputeTextSha256(builder.ToString());
         }
