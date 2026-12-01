@@ -80,6 +80,10 @@ crashlytics-build.properties
 /[Aa]ssets/[Ss]treamingAssets/aa.meta
 /[Aa]ssets/[Ss]treamingAssets/aa/*
 
+# YooAsset built-in bundle copy output
+/[Aa]ssets/[Ss]treamingAssets/yoo.meta
+/[Aa]ssets/[Ss]treamingAssets/yoo/
+
 # rider
 .idea
 *.idea
@@ -149,3 +153,6 @@ AppLog.txt
 
 /[Aa]ssets/[Aa]ddressable[Aa]ssets[Dd]ata/Mac/
 /[Aa]ssets/[Aa]ddressable[Aa]ssets[Dd]ata/Mac.meta
+
+# BuildPipeline
+.buildpipeline/
