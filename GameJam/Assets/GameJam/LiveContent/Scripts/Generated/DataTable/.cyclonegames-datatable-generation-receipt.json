@@ -2,43 +2,43 @@
   "schema": "CycloneGames.DataTable.GenerationReceipt",
   "version": 1,
   "profile": "client",
-  "generation": "6ee28deb3283301a425ebf5035ef75122db733004619e357d152df85f24356e5",
-  "toolSha256": "604a77606ef22da83b573023e499e3039c8ab461d0af09995c858bb693228483",
+  "generation": "413f7d0a999abc79adfe3cc9f84f88a3b6d039aeb8c2b1dbf217912f636353b5",
+  "toolSha256": "1363b8994755bee5b51488560863bde851214804380d252fdacef65105d40990",
   "lubanSha256": "53a31b8a578981c9ff1447a227944545a90b8f4b2160872a0baeec9c7a534f1f",
-  "sourceHash": "76185fe1021f72223873439ce3e2971c6028a491cd583622a1cd0562dd3aa592",
+  "sourceHash": "b4116cdc4f73521936824c6a5565dbc7c48caa3f0fb6b5704223d55805d1ccf2",
   "schemaSha256": "9597861ff3533ea034f6263ca8f0d3a784275f9a563a7156c47e83e7ad7f4691",
-  "codeOutputSha256": "f9fd41eb28a8c904ce9218deb1527f72b6c5230221ad20789600c28b79da9024",
+  "codeOutputSha256": "3b4c094e7f09adedd7f6b081df305bea1dab6c289118c74de3cc4b1d411f4bce",
   "dataOutputSha256": "6925fb870459c9562e0e1a0f7b3719b9741afd3fa949b11ba369ecec1c88f408",
   "files": [
     {
       "root": "code",
       "path": "Tables.cs",
-      "length": 755,
-      "sha256": "80c205042153ef52e5e2a3df32123b7bfc0d8fd2cac974676d3fe1f9e14f595d"
+      "length": 725,
+      "sha256": "653bb63ad7e1ff00fca961ed5440003cce1ba273946f5a51da61271ed9d3a05a"
     },
     {
       "root": "code",
       "path": "Test/AccessFlag.cs",
-      "length": 592,
-      "sha256": "f55fb6d355d465654036734efe6b50b77bb82fc106b491556c1e26fd96d3a45e"
+      "length": 567,
+      "sha256": "695f49fe73b098d07a7b1faa8d78ba82caa17577bb4c8e32bdc72c1902c7dbcf"
     },
     {
       "root": "code",
       "path": "Test/ETestQuality.cs",
-      "length": 810,
-      "sha256": "5102c2d89267e307d7745ecbbb90d148d0d83c1681d480771539933e0ce05c4a"
+      "length": 775,
+      "sha256": "6278707f5412d098c936830320dab77643a84f8d57f3016bed3154285f39c20e"
     },
     {
       "root": "code",
       "path": "Test/TbTestData.cs",
-      "length": 1707,
-      "sha256": "8c20ed2dbcf06f2e3f662bb5c0ff83895ae9398f14f7c553ded222d4a6830901"
+      "length": 1655,
+      "sha256": "70fc56703329c2c1557db7eccbbbf2747acf83f6ccd6a378da8f8a98b2b23b8a"
     },
     {
       "root": "code",
       "path": "Test/TestData.cs",
-      "length": 1356,
-      "sha256": "66f887dba7cd78787de31da76900ff8c55bb5e1facba7e3cc8b95b5830bb113a"
+      "length": 1297,
+      "sha256": "4dfc36f9cb98677fe813ad4359af09ab633584215f3f6a06346c877bac933c91"
     },
     {
       "root": "data",
