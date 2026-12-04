@@ -13,5 +13,4 @@ MonoBehaviour:
   m_Name: GameJam_ContentUpdateGroupSchema
   m_EditorClassIdentifier: Unity.Addressables.Editor::UnityEditor.AddressableAssets.Settings.GroupSchemas.ContentUpdateGroupSchema
   m_Group: {fileID: 11400000, guid: 24c324449326f3f46af2147aa5e0036b, type: 2}
-  m_SchemaIsEnabled: 1
   m_StaticContent: 0

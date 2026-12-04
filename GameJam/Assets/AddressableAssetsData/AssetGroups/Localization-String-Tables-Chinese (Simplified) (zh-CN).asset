@@ -13,6 +13,8 @@ MonoBehaviour:
   m_Name: Localization-String-Tables-Chinese (Simplified) (zh-CN)
   m_EditorClassIdentifier: Unity.Addressables.Editor::UnityEditor.AddressableAssets.Settings.AddressableAssetGroup
   m_GroupName: Localization-String-Tables-Chinese (Simplified) (zh-CN)
+  m_Data:
+    m_SerializedData: []
   m_GUID: 163a548eb72d5c146a6b782d881a1a9c
   m_SerializeEntries:
   - m_GUID: 0b3f9efa5bb9e744597b7365a23743ae
@@ -39,6 +41,3 @@ MonoBehaviour:
     m_Schemas:
     - {fileID: 11400000, guid: 687e19a782b1f074289aa98a1d39fcb1, type: 2}
     - {fileID: 11400000, guid: e61cc6829affaf34f8fe76586a9b340d, type: 2}
-    m_SchemaDisplayOrder: []
-  m_IncludeInBuild: 1
-  m_IncludeInBuildMigrated: 1

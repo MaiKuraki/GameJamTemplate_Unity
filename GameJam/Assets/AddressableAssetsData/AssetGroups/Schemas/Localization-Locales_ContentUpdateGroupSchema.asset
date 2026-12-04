@@ -13,5 +13,4 @@ MonoBehaviour:
   m_Name: Localization-Locales_ContentUpdateGroupSchema
   m_EditorClassIdentifier: Unity.Addressables.Editor::UnityEditor.AddressableAssets.Settings.GroupSchemas.ContentUpdateGroupSchema
   m_Group: {fileID: 11400000, guid: a99e25eeb545018469ff9a0017353f16, type: 2}
-  m_SchemaIsEnabled: 1
   m_StaticContent: 0

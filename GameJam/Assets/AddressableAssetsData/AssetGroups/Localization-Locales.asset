@@ -13,6 +13,8 @@ MonoBehaviour:
   m_Name: Localization-Locales
   m_EditorClassIdentifier: Unity.Addressables.Editor::UnityEditor.AddressableAssets.Settings.AddressableAssetGroup
   m_GroupName: Localization-Locales
+  m_Data:
+    m_SerializedData: []
   m_GUID: dc088d71f135a824f939b4ee260aeb2f
   m_SerializeEntries:
   - m_GUID: a98c5e26f39d13d458da7ba9c50128a6
@@ -33,6 +35,3 @@ MonoBehaviour:
     m_Schemas:
     - {fileID: 11400000, guid: 087f14cdce463fd48bc5678dff279abb, type: 2}
     - {fileID: 11400000, guid: 3094297c806bdf4478fcad5dd84cc8aa, type: 2}
-    m_SchemaDisplayOrder: []
-  m_IncludeInBuild: 1
-  m_IncludeInBuildMigrated: 1
