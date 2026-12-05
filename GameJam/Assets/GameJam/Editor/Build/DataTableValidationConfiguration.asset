@@ -9,7 +9,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: b35bdee75c5948a4c921720ee8251c7b, type: 3}
+  m_Script: {fileID: 11500000, guid: 26bfda1412271534dac7c7956b74f0f8, type: 3}
   m_Name: DataTableValidationConfiguration
   m_EditorClassIdentifier: Build.Pipeline.Editor::Build.Pipeline.Editor.DataTableValidationConfiguration
   profile: client
