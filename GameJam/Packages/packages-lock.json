@@ -54,7 +54,7 @@
       "hash": "81542a7e86292b5c4c21b1782c5af23b567f45ce"
     },
     "com.cyclone-games.asset-management": {
-      "version": "https://github.com/MaiKuraki/UnityStarter.git?path=UnityStarter/Assets/ThirdParty/CycloneGames/CycloneGames.AssetManagement#80fa21c527c5d31db347c66137e54cce68ac7fca",
+      "version": "https://github.com/MaiKuraki/UnityStarter.git?path=UnityStarter/Assets/ThirdParty/CycloneGames/CycloneGames.AssetManagement#b3fde1711f4dc6c56d9da51a389f477f66758b64",
       "depth": 0,
       "source": "git",
       "dependencies": {
@@ -63,10 +63,10 @@
         "com.cyclone-games.io": "1.0.0",
         "com.cyclone-games.logging": "1.0.0"
       },
-      "hash": "80fa21c527c5d31db347c66137e54cce68ac7fca"
+      "hash": "b3fde1711f4dc6c56d9da51a389f477f66758b64"
     },
     "com.cyclone-games.cheat": {
-      "version": "https://github.com/MaiKuraki/UnityStarter.git?path=UnityStarter/Assets/ThirdParty/CycloneGames/CycloneGames.Cheat#80fa21c527c5d31db347c66137e54cce68ac7fca",
+      "version": "https://github.com/MaiKuraki/UnityStarter.git?path=UnityStarter/Assets/ThirdParty/CycloneGames/CycloneGames.Cheat#b3fde1711f4dc6c56d9da51a389f477f66758b64",
       "depth": 0,
       "source": "git",
       "dependencies": {
@@ -74,43 +74,43 @@
         "com.cyclone-games.logging": "1.0.0",
         "jp.hadashikick.vitalrouter.unity": "2.0.0"
       },
-      "hash": "80fa21c527c5d31db347c66137e54cce68ac7fca"
+      "hash": "b3fde1711f4dc6c56d9da51a389f477f66758b64"
     },
     "com.cyclone-games.data-table": {
-      "version": "https://github.com/MaiKuraki/UnityStarter.git?path=UnityStarter/Assets/ThirdParty/CycloneGames/CycloneGames.DataTable#80fa21c527c5d31db347c66137e54cce68ac7fca",
+      "version": "https://github.com/MaiKuraki/UnityStarter.git?path=UnityStarter/Assets/ThirdParty/CycloneGames/CycloneGames.DataTable#b3fde1711f4dc6c56d9da51a389f477f66758b64",
       "depth": 0,
       "source": "git",
       "dependencies": {
         "com.cyclone-games.logging": "1.0.0",
         "com.cysharp.unitask": "2.5.11"
       },
-      "hash": "80fa21c527c5d31db347c66137e54cce68ac7fca"
+      "hash": "b3fde1711f4dc6c56d9da51a389f477f66758b64"
     },
     "com.cyclone-games.device-feedback": {
-      "version": "https://github.com/MaiKuraki/UnityStarter.git?path=UnityStarter/Assets/ThirdParty/CycloneGames/CycloneGames.DeviceFeedback#80fa21c527c5d31db347c66137e54cce68ac7fca",
+      "version": "https://github.com/MaiKuraki/UnityStarter.git?path=UnityStarter/Assets/ThirdParty/CycloneGames/CycloneGames.DeviceFeedback#b3fde1711f4dc6c56d9da51a389f477f66758b64",
       "depth": 0,
       "source": "git",
       "dependencies": {},
-      "hash": "80fa21c527c5d31db347c66137e54cce68ac7fca"
+      "hash": "b3fde1711f4dc6c56d9da51a389f477f66758b64"
     },
     "com.cyclone-games.factory": {
-      "version": "https://github.com/MaiKuraki/UnityStarter.git?path=UnityStarter/Assets/ThirdParty/CycloneGames/CycloneGames.Factory#80fa21c527c5d31db347c66137e54cce68ac7fca",
+      "version": "https://github.com/MaiKuraki/UnityStarter.git?path=UnityStarter/Assets/ThirdParty/CycloneGames/CycloneGames.Factory#b3fde1711f4dc6c56d9da51a389f477f66758b64",
       "depth": 0,
       "source": "git",
       "dependencies": {
         "com.cyclone-games.logging": "1.0.0"
       },
-      "hash": "80fa21c527c5d31db347c66137e54cce68ac7fca"
+      "hash": "b3fde1711f4dc6c56d9da51a389f477f66758b64"
     },
     "com.cyclone-games.fontassets": {
-      "version": "https://github.com/MaiKuraki/UnityStarter.git?path=UnityStarter/Assets/ThirdParty/CycloneGames/CycloneGames.FontAssets#80fa21c527c5d31db347c66137e54cce68ac7fca",
+      "version": "https://github.com/MaiKuraki/UnityStarter.git?path=UnityStarter/Assets/ThirdParty/CycloneGames/CycloneGames.FontAssets#b3fde1711f4dc6c56d9da51a389f477f66758b64",
       "depth": 0,
       "source": "git",
       "dependencies": {},
-      "hash": "80fa21c527c5d31db347c66137e54cce68ac7fca"
+      "hash": "b3fde1711f4dc6c56d9da51a389f477f66758b64"
     },
     "com.cyclone-games.gameplay-framework": {
-      "version": "https://github.com/MaiKuraki/UnityStarter.git?path=UnityStarter/Assets/ThirdParty/CycloneGames/CycloneGames.GameplayFramework#80fa21c527c5d31db347c66137e54cce68ac7fca",
+      "version": "https://github.com/MaiKuraki/UnityStarter.git?path=UnityStarter/Assets/ThirdParty/CycloneGames/CycloneGames.GameplayFramework#b3fde1711f4dc6c56d9da51a389f477f66758b64",
       "depth": 0,
       "source": "git",
       "dependencies": {
@@ -118,17 +118,17 @@
         "com.cysharp.unitask": "2.5.0",
         "com.cyclone-games.logging": "1.0.0"
       },
-      "hash": "80fa21c527c5d31db347c66137e54cce68ac7fca"
+      "hash": "b3fde1711f4dc6c56d9da51a389f477f66758b64"
     },
     "com.cyclone-games.hash": {
-      "version": "https://github.com/MaiKuraki/UnityStarter.git?path=UnityStarter/Assets/ThirdParty/CycloneGames/CycloneGames.Hash#80fa21c527c5d31db347c66137e54cce68ac7fca",
+      "version": "https://github.com/MaiKuraki/UnityStarter.git?path=UnityStarter/Assets/ThirdParty/CycloneGames/CycloneGames.Hash#b3fde1711f4dc6c56d9da51a389f477f66758b64",
       "depth": 0,
       "source": "git",
       "dependencies": {},
-      "hash": "80fa21c527c5d31db347c66137e54cce68ac7fca"
+      "hash": "b3fde1711f4dc6c56d9da51a389f477f66758b64"
     },
     "com.cyclone-games.inputsystem": {
-      "version": "https://github.com/MaiKuraki/UnityStarter.git?path=UnityStarter/Assets/ThirdParty/CycloneGames/CycloneGames.InputSystem#80fa21c527c5d31db347c66137e54cce68ac7fca",
+      "version": "https://github.com/MaiKuraki/UnityStarter.git?path=UnityStarter/Assets/ThirdParty/CycloneGames/CycloneGames.InputSystem#b3fde1711f4dc6c56d9da51a389f477f66758b64",
       "depth": 0,
       "source": "git",
       "dependencies": {
@@ -139,19 +139,19 @@
         "com.cyclone-games.logging": "1.0.0",
         "jp.hadashikick.vyaml": "1.4.0"
       },
-      "hash": "80fa21c527c5d31db347c66137e54cce68ac7fca"
+      "hash": "b3fde1711f4dc6c56d9da51a389f477f66758b64"
     },
     "com.cyclone-games.io": {
-      "version": "https://github.com/MaiKuraki/UnityStarter.git?path=UnityStarter/Assets/ThirdParty/CycloneGames/CycloneGames.IO#80fa21c527c5d31db347c66137e54cce68ac7fca",
+      "version": "https://github.com/MaiKuraki/UnityStarter.git?path=UnityStarter/Assets/ThirdParty/CycloneGames/CycloneGames.IO#b3fde1711f4dc6c56d9da51a389f477f66758b64",
       "depth": 0,
       "source": "git",
       "dependencies": {
         "com.cyclone-games.hash": "1.0.0"
       },
-      "hash": "80fa21c527c5d31db347c66137e54cce68ac7fca"
+      "hash": "b3fde1711f4dc6c56d9da51a389f477f66758b64"
     },
     "com.cyclone-games.localization": {
-      "version": "https://github.com/MaiKuraki/UnityStarter.git?path=UnityStarter/Assets/ThirdParty/CycloneGames/CycloneGames.Localization#80fa21c527c5d31db347c66137e54cce68ac7fca",
+      "version": "https://github.com/MaiKuraki/UnityStarter.git?path=UnityStarter/Assets/ThirdParty/CycloneGames/CycloneGames.Localization#b3fde1711f4dc6c56d9da51a389f477f66758b64",
       "depth": 0,
       "source": "git",
       "dependencies": {
@@ -159,72 +159,72 @@
         "com.cyclone-games.logging": "1.0.0",
         "com.unity.ugui": "1.0.0"
       },
-      "hash": "80fa21c527c5d31db347c66137e54cce68ac7fca"
+      "hash": "b3fde1711f4dc6c56d9da51a389f477f66758b64"
     },
     "com.cyclone-games.logging": {
-      "version": "https://github.com/MaiKuraki/UnityStarter.git?path=UnityStarter/Assets/ThirdParty/CycloneGames/CycloneGames.Logging#80fa21c527c5d31db347c66137e54cce68ac7fca",
+      "version": "https://github.com/MaiKuraki/UnityStarter.git?path=UnityStarter/Assets/ThirdParty/CycloneGames/CycloneGames.Logging#b3fde1711f4dc6c56d9da51a389f477f66758b64",
       "depth": 0,
       "source": "git",
       "dependencies": {},
-      "hash": "80fa21c527c5d31db347c66137e54cce68ac7fca"
+      "hash": "b3fde1711f4dc6c56d9da51a389f477f66758b64"
     },
     "com.cyclone-games.logging.pipeline": {
-      "version": "https://github.com/MaiKuraki/UnityStarter.git?path=UnityStarter/Assets/ThirdParty/CycloneGames/CycloneGames.Logging.Pipeline#80fa21c527c5d31db347c66137e54cce68ac7fca",
+      "version": "https://github.com/MaiKuraki/UnityStarter.git?path=UnityStarter/Assets/ThirdParty/CycloneGames/CycloneGames.Logging.Pipeline#b3fde1711f4dc6c56d9da51a389f477f66758b64",
       "depth": 0,
       "source": "git",
       "dependencies": {
         "com.cyclone-games.logging": "1.0.0"
       },
-      "hash": "80fa21c527c5d31db347c66137e54cce68ac7fca"
+      "hash": "b3fde1711f4dc6c56d9da51a389f477f66758b64"
     },
     "com.cyclone-games.logging.unity": {
-      "version": "https://github.com/MaiKuraki/UnityStarter.git?path=UnityStarter/Assets/ThirdParty/CycloneGames/CycloneGames.Logging.Unity#80fa21c527c5d31db347c66137e54cce68ac7fca",
+      "version": "https://github.com/MaiKuraki/UnityStarter.git?path=UnityStarter/Assets/ThirdParty/CycloneGames/CycloneGames.Logging.Unity#b3fde1711f4dc6c56d9da51a389f477f66758b64",
       "depth": 0,
       "source": "git",
       "dependencies": {
         "com.cyclone-games.logging": "1.0.0",
         "com.cyclone-games.logging.pipeline": "1.0.0"
       },
-      "hash": "80fa21c527c5d31db347c66137e54cce68ac7fca"
+      "hash": "b3fde1711f4dc6c56d9da51a389f477f66758b64"
     },
     "com.cyclone-games.persistence": {
-      "version": "https://github.com/MaiKuraki/UnityStarter.git?path=UnityStarter/Assets/ThirdParty/CycloneGames/CycloneGames.Persistence#80fa21c527c5d31db347c66137e54cce68ac7fca",
+      "version": "https://github.com/MaiKuraki/UnityStarter.git?path=UnityStarter/Assets/ThirdParty/CycloneGames/CycloneGames.Persistence#b3fde1711f4dc6c56d9da51a389f477f66758b64",
       "depth": 0,
       "source": "git",
       "dependencies": {
         "com.cyclone-games.hash": "1.0.0"
       },
-      "hash": "80fa21c527c5d31db347c66137e54cce68ac7fca"
+      "hash": "b3fde1711f4dc6c56d9da51a389f477f66758b64"
     },
     "com.cyclone-games.persistence.systemio": {
-      "version": "https://github.com/MaiKuraki/UnityStarter.git?path=UnityStarter/Assets/ThirdParty/CycloneGames/CycloneGames.Persistence.SystemIO#80fa21c527c5d31db347c66137e54cce68ac7fca",
+      "version": "https://github.com/MaiKuraki/UnityStarter.git?path=UnityStarter/Assets/ThirdParty/CycloneGames/CycloneGames.Persistence.SystemIO#b3fde1711f4dc6c56d9da51a389f477f66758b64",
       "depth": 0,
       "source": "git",
       "dependencies": {
         "com.cyclone-games.persistence": "1.0.0",
         "com.cyclone-games.io": "1.0.0"
       },
-      "hash": "80fa21c527c5d31db347c66137e54cce68ac7fca"
+      "hash": "b3fde1711f4dc6c56d9da51a389f477f66758b64"
     },
     "com.cyclone-games.persistence.vyaml": {
-      "version": "https://github.com/MaiKuraki/UnityStarter.git?path=UnityStarter/Assets/ThirdParty/CycloneGames/CycloneGames.Persistence.VYaml#80fa21c527c5d31db347c66137e54cce68ac7fca",
+      "version": "https://github.com/MaiKuraki/UnityStarter.git?path=UnityStarter/Assets/ThirdParty/CycloneGames/CycloneGames.Persistence.VYaml#b3fde1711f4dc6c56d9da51a389f477f66758b64",
       "depth": 0,
       "source": "git",
       "dependencies": {
         "com.cyclone-games.persistence": "1.0.0",
         "jp.hadashikick.vyaml": "1.4.0"
       },
-      "hash": "80fa21c527c5d31db347c66137e54cce68ac7fca"
+      "hash": "b3fde1711f4dc6c56d9da51a389f477f66758b64"
     },
     "com.cyclone-games.settings": {
-      "version": "https://github.com/MaiKuraki/UnityStarter.git?path=UnityStarter/Assets/ThirdParty/CycloneGames/CycloneGames.Settings#80fa21c527c5d31db347c66137e54cce68ac7fca",
+      "version": "https://github.com/MaiKuraki/UnityStarter.git?path=UnityStarter/Assets/ThirdParty/CycloneGames/CycloneGames.Settings#b3fde1711f4dc6c56d9da51a389f477f66758b64",
       "depth": 0,
       "source": "git",
       "dependencies": {},
-      "hash": "80fa21c527c5d31db347c66137e54cce68ac7fca"
+      "hash": "b3fde1711f4dc6c56d9da51a389f477f66758b64"
     },
     "com.cyclone-games.ui-framework": {
-      "version": "https://github.com/MaiKuraki/UnityStarter.git?path=UnityStarter/Assets/ThirdParty/CycloneGames/CycloneGames.UIFramework#80fa21c527c5d31db347c66137e54cce68ac7fca",
+      "version": "https://github.com/MaiKuraki/UnityStarter.git?path=UnityStarter/Assets/ThirdParty/CycloneGames/CycloneGames.UIFramework#b3fde1711f4dc6c56d9da51a389f477f66758b64",
       "depth": 0,
       "source": "git",
       "dependencies": {
@@ -233,10 +233,10 @@
         "com.cyclone-games.logging": "1.0.0",
         "com.unity.ugui": "1.0.0"
       },
-      "hash": "80fa21c527c5d31db347c66137e54cce68ac7fca"
+      "hash": "b3fde1711f4dc6c56d9da51a389f477f66758b64"
     },
     "com.cyclone-games.utility": {
-      "version": "https://github.com/MaiKuraki/UnityStarter.git?path=UnityStarter/Assets/ThirdParty/CycloneGames/CycloneGames.Utility#80fa21c527c5d31db347c66137e54cce68ac7fca",
+      "version": "https://github.com/MaiKuraki/UnityStarter.git?path=UnityStarter/Assets/ThirdParty/CycloneGames/CycloneGames.Utility#b3fde1711f4dc6c56d9da51a389f477f66758b64",
       "depth": 0,
       "source": "git",
       "dependencies": {
@@ -244,7 +244,7 @@
         "com.cyclone-games.logging": "1.0.0",
         "com.unity.ugui": "1.0.0"
       },
-      "hash": "80fa21c527c5d31db347c66137e54cce68ac7fca"
+      "hash": "b3fde1711f4dc6c56d9da51a389f477f66758b64"
     },
     "com.cysharp.r3": {
       "version": "https://github.com/Cysharp/R3.git?path=src/R3.Unity/Assets/R3.Unity",
