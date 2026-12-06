@@ -73,7 +73,7 @@ namespace GameJam.UI
                 .AddBinding(cachedInputPlayer.GetButtonObservable(InputActions.Actions.UI_Confirm), confirmCommand)
                 .AddTo(gameObject);
 
-            cachedInputPlayer.PushContext(uiTitleContext);
+            SetWindowInputContext(cachedInputPlayer, uiTitleContext);
         }
 
         bool bStartSceneTransition = false;

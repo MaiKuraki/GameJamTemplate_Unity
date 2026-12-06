@@ -20,6 +20,7 @@ namespace GameJam.Gameplay
 
         private IInputPlayer cachedInputPlayer;
         private InputContext PCContext;
+        private IInputContextLease PCContextLease;
 
         protected override void Awake()
         {
@@ -33,6 +34,7 @@ namespace GameJam.Gameplay
         private void BindInput()
         {
             if (PCContext != null) return;
+            if (cachedInputPlayer == null) return;
 
             var triggerGameplayMenuCommand = new ActionCommand(TriggerGameplayMenu);
 
@@ -40,7 +42,7 @@ namespace GameJam.Gameplay
                 .AddBinding(cachedInputPlayer.GetButtonObservable(InputActions.Actions.Gameplay_TriggerInGameMenu), triggerGameplayMenuCommand)
                 .AddTo(gameObject);
 
-            cachedInputPlayer.PushContext(PCContext);
+            PCContextLease = cachedInputPlayer.AcquireContextLease(PCContext, this);
         }
 
         private void TriggerGameplayMenu()

@@ -119,7 +119,7 @@ namespace GameJam.UI
                 .AddBinding(cachedInputPlayer.GetButtonObservable(InputActions.Actions.UI_Confirm), confirmCommand)
                 .AddTo(gameObject);
 
-            cachedInputPlayer?.PushContext(uiTitleContext);
+            SetWindowInputContext(cachedInputPlayer, uiTitleContext);
         }
 
         // 子窗口（设置、教程等）打开时，标题菜单不再响应导航。

@@ -20,6 +20,7 @@ namespace GameJam.UI
         private InputManager inputManager;
         private IInputPlayer inputPlayer;
         private InputContext inputContext;
+        private IInputContextLease inputContextLease;
 
         private const int MAX_OPTIONS = 16;
         private readonly OptionItem[] optionItemsBuffer = new OptionItem[MAX_OPTIONS];
@@ -81,11 +82,14 @@ namespace GameJam.UI
                 .AddBinding(inputPlayer.GetButtonObservable(confirmActionId), confirmCommand)
                 .AddTo(this);
 
-            inputPlayer.PushContext(inputContext);
+            inputContextLease = inputPlayer.AcquireContextLease(inputContext, this);
         }
 
         private void OnDestroy()
         {
+            inputContextLease?.Dispose();
+            inputContextLease = null;
+
             if (inputContext != null)
             {
                 inputContext.Dispose();

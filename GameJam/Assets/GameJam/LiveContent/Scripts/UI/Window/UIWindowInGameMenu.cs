@@ -116,7 +116,7 @@ namespace GameJam.UI
                 .AddBinding(cachedInputPlayer.GetButtonObservable(InputActions.Actions.UI_Cancel), cancelCommand)
                 .AddTo(gameObject);
 
-            cachedInputPlayer.PushContext(uiTitleContext);
+            SetWindowInputContext(cachedInputPlayer, uiTitleContext);
         }
 
         // 上层窗口（确认框等）打开时，暂停菜单不再响应导航与取消。

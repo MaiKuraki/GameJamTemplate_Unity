@@ -94,7 +94,7 @@ namespace GameJam.UI
                 .AddBinding(cachedInputPlayer.GetButtonObservable(InputActions.Actions.UI_Cancel), cancelCommand)
                 .AddTo(gameObject);
 
-            cachedInputPlayer.PushContext(uiTitleContext);
+            SetWindowInputContext(cachedInputPlayer, uiTitleContext);
         }
 
         private void OnContentUpdate(string value)

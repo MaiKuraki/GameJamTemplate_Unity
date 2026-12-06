@@ -106,7 +106,7 @@ namespace GameJam.UI
                 .AddTo(gameObject);
 
             cachedInputPlayer.GetActiveDeviceKindObservableForContext(inputContext).Subscribe(OnDeviceChanged).AddTo(this);
-            cachedInputPlayer.PushContext(inputContext);
+            SetWindowInputContext(cachedInputPlayer, inputContext);
 
             UpdateInputDisplay();
         }
