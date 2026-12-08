@@ -34,7 +34,7 @@ Paths beginning with `Assets/` are relative to the Unity project root `GameJam/`
 ## 1. Getting started
 
 1. Open `GameJam/` with any supported LTS editor, open `Assets/GameJam/BuiltIn/Scenes/Scene_Launch.unity` and enter Play Mode. When switching between Unity LTS versions, verify that the Unity packages in `Packages/manifest.json` match the versions shipped with that editor.
-2. Release builds use `Build/Pipeline/Run Selected Recipe/Release`; development builds use `Development`. The selected profile under `Assets/GameJam/Editor/Build/Profiles/` validates Luban output, builds Addressables content, then produces the Player in that order. No separate Addressables build and no manual `check` step are needed.
+2. For local package checks during a short Game Jam cycle, prefer `Local_ReleasePreview.asset` with **Run Saved Recipe / Local Validation > Local Release Preview**. It runs the complete saved recipe, including Luban validation, Addressables content, and the Player. Use the `Development` build only when you specifically need `BuildOptions.Development`, debugger attachment, or profiler connection; it is not the default substitute for Release-style package checks.
 
 ## 2. Startup flow
 
@@ -93,7 +93,9 @@ Build profiles are stored below `Assets/GameJam/Editor/Build/Profiles/`:
 | `Release_Player.asset` | Clean source; validate Luban data, build Addressables content, then build the Player |
 | `Development_Player.asset` | Same graph for local development; a dirty workspace is allowed for Development builds |
 | `Focused_Content.asset` | Validate Luban data and build Addressables content without a Player |
-| `Local_ReleasePreview.asset` | Interactive full Player build for a dirty or non-version-controlled workspace |
+| `Local_ReleasePreview.asset` | Interactive full-recipe build for a dirty or non-version-controlled workspace |
+
+For short Game Jam iteration, use `Local_ReleasePreview.asset` to test the complete Addressables-plus-Player flow. `Development_Player.asset` is intended for debugger, logging, and profiling work: Development builds enable `BuildOptions.Development`, `AllowDebugging`, and `ConnectWithProfiler`, so their behavior and output are not the Release packaging path.
 
 `Release_Player.asset` validates Luban data, builds Addressables content and then builds the Player. The build invokes the Luban pipeline's `check` step and rejects a hash mismatch. The `asset-content` step uses `Assets/GameJam/Editor/Build/BuildStep_Addressables.asset`; the DataTable step uses `Assets/GameJam/Editor/Build/BuildStep_DataTableValidation.asset`. The `player` step produces the Player.
 
@@ -115,7 +117,9 @@ Run the selected profile from its Inspector or `Build/Pipeline/Run Selected Reci
 
 For a direct local full build when version-controlled files are modified or version-control metadata is unavailable, select `Local_ReleasePreview.asset` and run **Run Saved Recipe / Local Validation > Local Release Preview**. The pipeline uses a separate local-preview version identity. The result is not distributable Release evidence and cannot be used as a release baseline.
 
-Local Release Preview selects only the enabled `player` and `asset-content` invocations. Its DataTable dependency is `If Selected`, so the local build does not run the Luban `check` step. Use `Focused_Content.asset` or `Release_Player.asset` when the Luban validation must gate the output.
+Local Release Preview executes every enabled invocation in the saved profile and expands their `Required` dependencies. Step membership is controlled by the profile, not by hardcoded step types. The current GameJam profile therefore runs DataTable validation, Addressables content, and the Player.
+
+The source-cleanliness policy is the only difference for local workspace state. Local Release Preview accepts a dirty or non-version-controlled workspace. CI uses Batch Mode and still requires verified-clean source, so the same strict release gate remains in place.
 
 Built content is not committed. Full recipes, CI guidance and recovery are in [Assets/Build/README.md](GameJam/Assets/Build/README.md); the offline table pipeline is in [DataTable/README.md](DataTable/README.md).
 

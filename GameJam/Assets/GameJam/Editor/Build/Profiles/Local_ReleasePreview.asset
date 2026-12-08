@@ -28,7 +28,7 @@ MonoBehaviour:
     incrementality: 0
     dependencies:
     - invocationId: data-table-validation
-      mode: 1
+      mode: 0
   - enabled: 1
     invocationId: player
     stepTypeId: player

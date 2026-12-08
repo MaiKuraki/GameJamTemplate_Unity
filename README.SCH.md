@@ -34,7 +34,7 @@
 ## 1. 快速开始
 
 1. 用受支持的任一 LTS 编辑器打开 `GameJam/`，再打开 `Assets/GameJam/BuiltIn/Scenes/Scene_Launch.unity`，进 Play Mode。换不同版本的 Unity LTS 时，请确认 `Packages/manifest.json` 里的 Unity 官方包升到该编辑器配套的版本号。
-2. 打包版本菜单 `Build/Pipeline/Run Selected Recipe/Release`，开发版用 `Development`。`Assets/GameJam/Editor/Build/Profiles/` 下选中的 Profile 会按序校验 Luban 产物、构建 Addressables 内容、再出 Player。不用另外去 Addressables 窗口手动构建，也不用单独跑 `check`。
+2. Game Jam 短期开发中的本地打包检查，优先使用 `Local_ReleasePreview.asset`，执行 **Run Saved Recipe / Local Validation > Local Release Preview**。它会执行完整的已保存 Recipe，包括 Luban 校验、Addressables 内容和 Player。只有需要 `BuildOptions.Development`、附加调试器或连接 Profiler 时才使用 Development 构建；它不适合作为 Release 打包验证的默认方式。
 
 ## 2. 启动流程
 
@@ -93,7 +93,9 @@ Build Profile 位于 `Assets/GameJam/Editor/Build/Profiles/`：
 | `Release_Player.asset` | 干净源码；校验 Luban 数据、构建 Addressables 内容，再构建 Player |
 | `Development_Player.asset` | 本地开发使用同一构建图；Development 构建允许 Dirty Workspace |
 | `Focused_Content.asset` | 校验 Luban 数据并构建 Addressables 内容，不构建 Player |
-| `Local_ReleasePreview.asset` | 在 Dirty Workspace 或非版本控制环境中直接构建完整 Player |
+| `Local_ReleasePreview.asset` | 在 Dirty Workspace 或非版本控制环境中执行完整 Recipe |
+
+Game Jam 短期迭代建议用 `Local_ReleasePreview.asset` 验证完整的 Addressables 加 Player 流程。`Development_Player.asset` 用于调试器、日志和 Profiler 场景；Development 构建会启用 `BuildOptions.Development`、`AllowDebugging` 和 `ConnectWithProfiler`，其行为和产物不能替代 Release 打包验证。
 
 `Release_Player.asset` 会校验 Luban 数据、构建 Addressables 内容，再构建 Player。构建调用 Luban 管线的 `check` Step，哈希不匹配时直接失败。`asset-content` Step 使用 `Assets/GameJam/Editor/Build/BuildStep_Addressables.asset`，DataTable Step 使用 `Assets/GameJam/Editor/Build/BuildStep_DataTableValidation.asset`，最后由 `player` Step 生成 Player。
 
@@ -115,7 +117,9 @@ Build Profile 位于 `Assets/GameJam/Editor/Build/Profiles/`：
 
 如果本机存在未提交改动，或项目目录没有可用的版本控制信息，需要直接进行完整 Player 构建，请选择 `Local_ReleasePreview.asset`，执行 **Run Saved Recipe / Local Validation > Local Release Preview**。构建使用独立的 Local Preview 版本标识，产物不能作为可分发 Release 证据或 Release Baseline。
 
-Local Release Preview 只选择已启用的 `player` 与 `asset-content` 节点。该 Profile 的 DataTable 依赖使用 `If Selected`，因此本地直接构建不会执行 Luban `check`。需要让 Luban 校验阻止产物生成时，使用 `Focused_Content.asset` 或 `Release_Player.asset`。
+Local Release Preview 会执行 Profile 中所有已启用的构建节点，并展开它们的 `Required` 依赖。Step 组合由 Profile 配置决定，不再由硬编码的 Step 类型限制。因此当前 GameJam Profile 会依次执行 DataTable 校验、Addressables 内容和 Player。
+
+本地 Workspace 状态只由 Source Cleanliness Policy 区分。Local Release Preview 接受 Dirty 或非版本控制环境；CI 使用 Batch Mode，并且仍要求 verified-clean 源码，因此严格发布门禁保持不变。
 
 构建产物未提交。完整 recipe、CI 说明与恢复见 [Assets/Build/README.SCH.md](GameJam/Assets/Build/README.SCH.md)，离线表格管线见 [DataTable/README.SCH.md](DataTable/README.SCH.md)。
 
