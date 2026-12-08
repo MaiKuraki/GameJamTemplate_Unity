@@ -34,7 +34,7 @@
 ## 1. 快速开始
 
 1. 用受支持的任一 LTS 编辑器打开 `GameJam/`，再打开 `Assets/GameJam/BuiltIn/Scenes/Scene_Launch.unity`，进 Play Mode。换不同版本的 Unity LTS 时，请确认 `Packages/manifest.json` 里的 Unity 官方包升到该编辑器配套的版本号。
-2. 打包版本菜单 `Build/Pipeline/Run Selected Recipe/Release`，开发版用 `Development`。`BuildData.asset` 的依赖图会按序校验 Luban 产物、构建 Addressables 内容、再出 Player。不用另外去 Addressables 窗口手动构建，也不用单独跑 `check`。
+2. 打包版本菜单 `Build/Pipeline/Run Selected Recipe/Release`，开发版用 `Development`。`Assets/GameJam/Editor/Build/Profiles/` 下选中的 Profile 会按序校验 Luban 产物、构建 Addressables 内容、再出 Player。不用另外去 Addressables 窗口手动构建，也不用单独跑 `check`。
 
 ## 2. 启动流程
 
@@ -79,14 +79,43 @@ flowchart LR
 | ----------------------- | ------------------------------------ | ------------------------------------------------------- |
 | `GameJam.AOT`           | `BuiltIn/Scripts/`                   | 资源包启动与首个场景推入                                |
 | `GameJam.HotUpdate`     | `LiveContent/Scripts/`               | 服务、UI、场景、玩法、生成配置                          |
-| `GameJam.Cheat.Runtime` | `_CHEAT/Scripts/`                    | 调试面板，在 `BuildData.asset` 中配置是否包含进构建版本 |
+| `GameJam.Cheat.Runtime` | `_CHEAT/Scripts/`                    | 调试面板，由当前 Build Profile 决定是否包含进构建版本 |
 | `Build.Pipeline.Editor` | `Assets/Build/Editor/BuildPipeline/` | 构建图、校验、结果证据                                  |
 
-`BuiltIn` 与 `LiveContent` 已经按热更新分层，`Assets/Build/Editor/BuildPipeline/Integrations/` 包含可选的 HybridCLR、YooAsset、Obfuz 的适配器，`BuildData.asset` 的 `hot-update` Step 默认关闭，可以根据需求选择是否开启。
+`BuiltIn` 与 `LiveContent` 已经按热更新分层，`Assets/Build/Editor/BuildPipeline/Integrations/` 包含可选的 HybridCLR、YooAsset、Obfuz 适配器。默认 GameJam Profile 的 `hot-update` Step 处于关闭状态；配置 HotUpdate Provider 后可以开启。
 
 ## 5. 构建
 
-`Assets/GameJam/Editor/Build/BuildData.asset` 是项目构建流程配置，默认配置包含验证 Luban 数据、自动构建 Addressables 包、构建游戏包。构建时会自动调 Luban 管线的 `check` Step，哈希对不上直接拒绝构建。`asset-content` Step 按 `AddressablesBuildConfig.asset` 调 `AddressableAssetSettings.BuildPlayerContent`。最后 `player` Step 出 Player。`BuildData.asset` Inspector 按钮、Editor 菜单和 batch mode 的 CI 都走同一套 BuildData 流程。
+Build Profile 位于 `Assets/GameJam/Editor/Build/Profiles/`：
+
+| Profile | 用途 |
+| --- | --- |
+| `Release_Player.asset` | 干净源码；校验 Luban 数据、构建 Addressables 内容，再构建 Player |
+| `Development_Player.asset` | 本地开发使用同一构建图；Development 构建允许 Dirty Workspace |
+| `Focused_Content.asset` | 校验 Luban 数据并构建 Addressables 内容，不构建 Player |
+| `Local_ReleasePreview.asset` | 在 Dirty Workspace 或非版本控制环境中直接构建完整 Player |
+
+`Release_Player.asset` 会校验 Luban 数据、构建 Addressables 内容，再构建 Player。构建调用 Luban 管线的 `check` Step，哈希不匹配时直接失败。`asset-content` Step 使用 `Assets/GameJam/Editor/Build/BuildStep_Addressables.asset`，DataTable Step 使用 `Assets/GameJam/Editor/Build/BuildStep_DataTableValidation.asset`，最后由 `player` Step 生成 Player。
+
+可以在 Profile Inspector 或 `Build/Pipeline/Run Selected Recipe` 中执行。Batch 构建命令示例：
+
+```powershell
+& "<UnityEditorPath>" `
+  -batchmode `
+  -nographics `
+  -projectPath "<RepositoryPath>/GameJam" `
+  -buildTarget StandaloneWindows64 `
+  -executeMethod Build.Pipeline.Editor.BuildEntryPoints.RunCommandLine `
+  -pipelineProfile "Assets/GameJam/Editor/Build/Profiles/Release_Player.asset" `
+  -pipelineScriptingBackend IL2CPP `
+  -logFile "<RepositoryPath>/artifacts/unity-editor.log"
+```
+
+`RunCommandLine` 会在构建结束后退出 Unity，不要再添加 `-quit`。无论选择哪个 Profile，Batch 构建都要求源码 Workspace 干净。
+
+如果本机存在未提交改动，或项目目录没有可用的版本控制信息，需要直接进行完整 Player 构建，请选择 `Local_ReleasePreview.asset`，执行 **Run Saved Recipe / Local Validation > Local Release Preview**。构建使用独立的 Local Preview 版本标识，产物不能作为可分发 Release 证据或 Release Baseline。
+
+Local Release Preview 只选择已启用的 `player` 与 `asset-content` 节点。该 Profile 的 DataTable 依赖使用 `If Selected`，因此本地直接构建不会执行 Luban `check`。需要让 Luban 校验阻止产物生成时，使用 `Focused_Content.asset` 或 `Release_Player.asset`。
 
 构建产物未提交。完整 recipe、CI 说明与恢复见 [Assets/Build/README.SCH.md](GameJam/Assets/Build/README.SCH.md)，离线表格管线见 [DataTable/README.SCH.md](DataTable/README.SCH.md)。
 

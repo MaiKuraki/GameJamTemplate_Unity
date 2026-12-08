@@ -34,7 +34,7 @@ Paths beginning with `Assets/` are relative to the Unity project root `GameJam/`
 ## 1. Getting started
 
 1. Open `GameJam/` with any supported LTS editor, open `Assets/GameJam/BuiltIn/Scenes/Scene_Launch.unity` and enter Play Mode. When switching between Unity LTS versions, verify that the Unity packages in `Packages/manifest.json` match the versions shipped with that editor.
-2. Release builds use `Build/Pipeline/Run Selected Recipe/Release`; development builds use `Development`. The `BuildData.asset` graph validates Luban output, builds Addressables content, then produces the Player in that order. No separate Addressables build and no manual `check` step are needed.
+2. Release builds use `Build/Pipeline/Run Selected Recipe/Release`; development builds use `Development`. The selected profile under `Assets/GameJam/Editor/Build/Profiles/` validates Luban output, builds Addressables content, then produces the Player in that order. No separate Addressables build and no manual `check` step are needed.
 
 ## 2. Startup flow
 
@@ -79,14 +79,43 @@ The full package list is in `Packages/manifest.json`. The table lists the capabi
 | --- | --- | --- |
 | `GameJam.AOT` | `BuiltIn/Scripts/` | Asset package bootstrap and first scene push |
 | `GameJam.HotUpdate` | `LiveContent/Scripts/` | Services, UI, scenes, gameplay, generated config |
-| `GameJam.Cheat.Runtime` | `_CHEAT/Scripts/` | Debug panels; `BuildData.asset` controls inclusion in builds |
+| `GameJam.Cheat.Runtime` | `_CHEAT/Scripts/` | Debug panels; the active build profile controls inclusion in builds |
 | `Build.Pipeline.Editor` | `Assets/Build/Editor/BuildPipeline/` | Build graph, validation, result evidence |
 
-`BuiltIn` and `LiveContent` are already split for hot updates. `Assets/Build/Editor/BuildPipeline/Integrations/` contains optional adapters for HybridCLR, YooAsset and Obfuz. The `hot-update` step in `BuildData.asset` is off by default and can be enabled as needed.
+`BuiltIn` and `LiveContent` are already split for hot updates. `Assets/Build/Editor/BuildPipeline/Integrations/` contains optional adapters for HybridCLR, YooAsset and Obfuz. The `hot-update` step is off in the default GameJam profiles and can be enabled after a hot-update provider is configured.
 
 ## 5. Building
 
-`Assets/GameJam/Editor/Build/BuildData.asset` is the build configuration. The default graph validates Luban data, builds Addressables content and builds the Player. The build invokes the Luban pipeline's `check` step and rejects the build when a hash does not match. The `asset-content` step calls `AddressableAssetSettings.BuildPlayerContent` with `AddressablesBuildConfig.asset`. The `player` step produces the Player. The `BuildData.asset` Inspector button, Editor menu commands and batch-mode CI all resolve into the same BuildData pipeline.
+Build profiles are stored below `Assets/GameJam/Editor/Build/Profiles/`:
+
+| Profile | Use |
+| --- | --- |
+| `Release_Player.asset` | Clean source; validate Luban data, build Addressables content, then build the Player |
+| `Development_Player.asset` | Same graph for local development; a dirty workspace is allowed for Development builds |
+| `Focused_Content.asset` | Validate Luban data and build Addressables content without a Player |
+| `Local_ReleasePreview.asset` | Interactive full Player build for a dirty or non-version-controlled workspace |
+
+`Release_Player.asset` validates Luban data, builds Addressables content and then builds the Player. The build invokes the Luban pipeline's `check` step and rejects a hash mismatch. The `asset-content` step uses `Assets/GameJam/Editor/Build/BuildStep_Addressables.asset`; the DataTable step uses `Assets/GameJam/Editor/Build/BuildStep_DataTableValidation.asset`. The `player` step produces the Player.
+
+Run the selected profile from its Inspector or `Build/Pipeline/Run Selected Recipe`. A direct batch build uses:
+
+```powershell
+& "<UnityEditorPath>" `
+  -batchmode `
+  -nographics `
+  -projectPath "<RepositoryPath>/GameJam" `
+  -buildTarget StandaloneWindows64 `
+  -executeMethod Build.Pipeline.Editor.BuildEntryPoints.RunCommandLine `
+  -pipelineProfile "Assets/GameJam/Editor/Build/Profiles/Release_Player.asset" `
+  -pipelineScriptingBackend IL2CPP `
+  -logFile "<RepositoryPath>/artifacts/unity-editor.log"
+```
+
+`RunCommandLine` exits Unity after the build. Do not add `-quit`. Batch builds require a clean source workspace regardless of the selected profile.
+
+For a direct local full build when version-controlled files are modified or version-control metadata is unavailable, select `Local_ReleasePreview.asset` and run **Run Saved Recipe / Local Validation > Local Release Preview**. The pipeline uses a separate local-preview version identity. The result is not distributable Release evidence and cannot be used as a release baseline.
+
+Local Release Preview selects only the enabled `player` and `asset-content` invocations. Its DataTable dependency is `If Selected`, so the local build does not run the Luban `check` step. Use `Focused_Content.asset` or `Release_Player.asset` when the Luban validation must gate the output.
 
 Built content is not committed. Full recipes, CI guidance and recovery are in [Assets/Build/README.md](GameJam/Assets/Build/README.md); the offline table pipeline is in [DataTable/README.md](DataTable/README.md).
 
