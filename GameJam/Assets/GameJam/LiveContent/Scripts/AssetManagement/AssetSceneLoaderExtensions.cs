@@ -4,8 +4,8 @@ using CycloneGames.AssetManagement.Runtime;
 namespace GameJam.AssetManagement
 {
     /// <summary>
-    /// 新版 AssetManagement 将场景加载能力从 IAssetPackage 拆分到 IAssetSceneLoader。
-    /// Addressables 包(AddressablesAssetPackage)同时实现两者,此扩展提供便捷转换。
+    /// AssetManagement split scene loading out of IAssetPackage into IAssetSceneLoader; the Addressables package
+    /// implements both, and these extensions bridge between them.
     /// </summary>
     public static class AssetSceneLoaderExtensions
     {

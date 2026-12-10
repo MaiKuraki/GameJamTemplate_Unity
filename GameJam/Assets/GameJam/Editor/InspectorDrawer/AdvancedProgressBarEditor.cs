@@ -35,7 +35,6 @@ namespace GameJam.UI.Editor
 
             CacheProperties();
 
-            // Default inspector fields (excluding TextMode/Format to handle manually)
             var iterator = serializedObject.GetIterator();
             if (iterator.NextVisible(true))
             {
@@ -49,7 +48,6 @@ namespace GameJam.UI.Editor
                 while (iterator.NextVisible(false));
             }
 
-            // Custom Text Mode Handling
             var textModeField = new PropertyField(_textModeProp);
             var textFormatField = new PropertyField(_textFormatProp);
 
@@ -82,13 +80,10 @@ namespace GameJam.UI.Editor
             root.Add(textModeField);
             root.Add(textFormatField);
 
-            // Image type warnings
             root.Add(CreateImageTypeWarnings());
 
-            // Preview section
             root.Add(CreatePreviewSection());
             
-            // Test controls
             root.Add(CreateTestControls());
 
             return root;
@@ -194,7 +189,6 @@ namespace GameJam.UI.Editor
 
             section.Add(_previewContainer);
 
-            // Value label
             _valueLabel = new Label("Value: 50 / 100 (50%)")
             {
                 style = { unityTextAlign = TextAnchor.MiddleCenter, marginTop = 2 }
@@ -242,7 +236,6 @@ namespace GameJam.UI.Editor
             buttonRow.Add(randomButton);
             section.Add(buttonRow);
 
-            // Info label
             var infoLabel = new Label("Changes scene fill images directly for preview")
             {
                 style = { unityTextAlign = TextAnchor.MiddleCenter, marginTop = 4, color = new Color(0.6f, 0.6f, 0.6f) }
@@ -332,16 +325,11 @@ namespace GameJam.UI.Editor
                 // Apply quantization to preview bar too
                 normalized = QuantizeIfNeeded(normalized);
                 
-                // For display value, we might want to show the quantized value too?
-                // Let's keep displayValue as the "Raw" test value, but the visual bar is quantized.
-                // Or if we want to be strict:
-                // displayValue = minVal + normalized * range;
                 displayValue = _editorPreviewValue;
             }
 
             float fillWidth = normalized * containerWidth;
 
-            // Update preview colors from properties
             if (_fillColorProp != null)
             {
                 _fillPreview.style.backgroundColor = _fillColorProp.colorValue;
@@ -354,7 +342,6 @@ namespace GameJam.UI.Editor
             _fillPreview.style.width = fillWidth;
             _echoPreview.style.width = fillWidth;
 
-            // Update label
             int percent = Mathf.RoundToInt(normalized * 100f);
             _valueLabel.text = $"Value: {displayValue:F1} / {maxVal:F1} ({percent}%)";
         }

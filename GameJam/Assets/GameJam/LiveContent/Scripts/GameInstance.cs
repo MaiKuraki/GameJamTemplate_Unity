@@ -40,25 +40,25 @@ namespace GameJam.HotUpdate
 
         private string _defaultConfigName = "input_config.yaml";
 
-        // 已绑定到主相机 URP 栈的 UICamera 引用(用于重复绑定防御)。
+        // UI camera bound to the main camera URP stack; guards against double binding.
         private Camera uiCameraStackBoundCamera;
 
-        // 玩法时钟驱动与它的宿主：不属于 UI 层级，UI 重建时不能牵连时钟。
+        // Gameplay clock driver and its host live outside the UI hierarchy so UI rebuilds cannot destroy them.
         private GameObject _gameplayClockHost;
         private UnityGameplayClockDriver _gameplayClockDriver;
 
         public World World { get; private set; } = null;
 
-        /// <summary>组合根持有 UI 服务；所有业务代码从此处取用，不设全局定位器。</summary>
+        /// <summary>Composition root owns the UI service; business code reads it here instead of a global locator.</summary>
         public IUIService UIService { get; private set; }
 
-        /// <summary>玩法时间闸门：暂停与倍率统一经由它，UI 与音频不跟随。</summary>
+        /// <summary>Gameplay time gate: pause and scale go through it, UI and audio do not follow.</summary>
         public IGameplayTimeService GameplayTime { get; private set; }
 
-        /// <summary>玩法时钟：暂停即停止推进，玩法代码读它而不是 Time.deltaTime。</summary>
+        /// <summary>Gameplay clock that stops while paused; gameplay reads it instead of Time.deltaTime.</summary>
         public IGameplayClock GameplayClock { get; private set; }
 
-        /// <summary>输入管理器：由组合根创建、初始化和释放，业务代码只读引用。</summary>
+        /// <summary>Input manager created, initialized and disposed by the composition root; business code only reads it.</summary>
         public InputManager Input { get; private set; }
 
         private Input.GameJamPromptIconProvider _promptIcons;
@@ -92,7 +92,7 @@ namespace GameJam.HotUpdate
             LoggingBootstrap.Initialize();
             GameFeedback.Initialize();
 
-            // 早于 UI 框架创建：任何窗口一打开就可能压暂停。
+            // Created before the UI framework: any window can push a pause as soon as it opens.
             InitializeGameplayTime();
 
             deviceSettingsService.Initialize("DeviceSettings.yaml", "Settings");
@@ -107,18 +107,18 @@ namespace GameJam.HotUpdate
 
             await InitializeInputAsync();
 
-            // GameJamLog.Channel.Info($"{DEBUG_FLAG} Initialize GameInstance.");
 
             IsInitialized = true;
         }
 
-        // 三层装配：策略层只合成倍率，应用层决定写到哪个时钟载体，时钟层给玩法代码读。
-        // 顺序不能换：applier 要在倍率被改动前抓 fixedDeltaTime 基线。
+        // Three-layer wiring: the strategy only composes scale, the applier decides which clock carrier receives it,
+        // the clock layer is what gameplay reads. Order matters: the applier captures the fixedDeltaTime baseline
+        // before any scale is applied.
         private void InitializeGameplayTime()
         {
             var timeScaleApplier = new UnityTimeScaleApplier();
 
-            // 将来 WorldTime 接管时间时，在这里追加/替换 applier 即可，策略层与调用方零改动。
+            // A future WorldTime carrier plugs in here by adding or replacing appliers; strategy and callers stay untouched.
             var applier = new CompositeGameplayTimeApplier(
                 new IGameplayTimeApplier[] { timeScaleApplier });
 
@@ -127,7 +127,8 @@ namespace GameJam.HotUpdate
             var clock = new GameplayClock();
             GameplayClock = clock;
 
-            // 时钟不能挂在 UIRoot 上：UIRoot 由 prefab 创建且晚于本方法，重建时会连带时钟一起销毁。
+            // The clock must not hang off UIRoot: UIRoot is instantiated from a prefab after this point and rebuilt on
+            // scene changes, which would take the clock down with it.
             _gameplayClockHost = new GameObject(GAMEPLAY_CLOCK_HOST_NAME);
             UnityEngine.Object.DontDestroyOnLoad(_gameplayClockHost);
             _gameplayClockDriver = _gameplayClockHost.AddComponent<UnityGameplayClockDriver>();
@@ -136,10 +137,9 @@ namespace GameJam.HotUpdate
 
         private async UniTask InitializeUIFrameworkAsync()
         {
-            // UIFramework.prefab 由 AssetResolver(条目 "uiframework")负责加载、实例化并
-            // DontDestroyOnLoad —— EnsureFoundationAsync 已等待其完成,此处直接复用。
-            // 仅在找不到实例时(例如无 AssetResolver 的启动路径)才由 GameInstance 兜底加载。
-            UIRoot uiRoot = UnityEngine.Object.FindFirstObjectByType<UIRoot>(FindObjectsInactive.Include);
+            // UIFramework.prefab is loaded, instantiated and made persistent by the AssetResolver entry "uiframework",
+            // which EnsureFoundationAsync already awaited. This is only the fallback for start paths without a resolver.
+            UIRoot uiRoot = UnityEngine.Object.FindAnyObjectByType<UIRoot>(FindObjectsInactive.Include);
             if (uiRoot == null)
             {
                 IAssetPackage fallbackPkg = assetModule.GetPackage(AssetPackageName.DefaultPackage);
@@ -157,8 +157,8 @@ namespace GameJam.HotUpdate
                     throw new InvalidOperationException($"{DEBUG_FLAG} Failed to load UI framework prefab at '{UIFRAMEWORK_PREFAB_LOCATION}'.");
                 }
 
-                // 注意:DontDestroyOnLoad 只对根对象生效;UIRoot 组件挂在 prefab 的子物体上,
-                // 必须持久化实例的根,否则整棵 UI 层级会跟随所在场景被卸载。
+                // DontDestroyOnLoad only applies to root objects and UIRoot sits on a prefab child, so persist the
+                // instance root or the whole UI hierarchy is unloaded with the scene.
                 GameObject uiFrameworkInstance = UnityEngine.Object.Instantiate(uiFrameworkPrefab);
                 uiFrameworkHandle.Dispose();
                 uiRoot = uiFrameworkInstance.GetComponentInChildren<UIRoot>(true);
@@ -185,7 +185,7 @@ namespace GameJam.HotUpdate
             await BindUiCameraToMainCameraAsync(uiRoot);
         }
 
-        // UIRoot 是 DDOL 持久对象,绑定一次即可;主相机销毁重建时需重新绑定。
+        // UIRoot persists for the session, so binding once is enough; a rebuilt main camera must re-bind.
         private async UniTask BindUiCameraToMainCameraAsync(UIRoot uiRoot)
         {
             Camera uiCamera = uiRoot.UICamera;
@@ -208,13 +208,13 @@ namespace GameJam.HotUpdate
                 return;
             }
 
-            // UIRoot 重建时先摘除旧引用,避免栈内出现已销毁相机。
+            // Detach the previous reference when UIRoot is rebuilt so the stack never holds a destroyed camera.
             if (uiCameraStackBoundCamera != null)
             {
                 mainCamera.RemoveCameraFromStack(uiCameraStackBoundCamera);
             }
 
-            // UI 是最上层内容:插到 overlay 栈末尾,保证最后渲染。
+            // UI renders last: append to the overlay stack.
             mainCamera.AddCameraToStack(uiCamera, mainCamera.CameraStackCount);
             uiCameraStackBoundCamera = uiCamera;
             GameJamLog.Channel.Info($"{DEBUG_FLAG} UICamera bound to main camera stack (index {mainCamera.CameraStackCount - 1}).");
@@ -263,7 +263,6 @@ namespace GameJam.HotUpdate
             // But only if we have valid display info
             if (Display.main.systemHeight > 0 && targetHeight > Display.main.systemHeight)
             {
-                // GameJamLog.Channel.Info($"{DEBUG_FLAG} Clamping resolution height from {targetHeight} to {Display.main.systemHeight} for current display.");
                 return Display.main.systemHeight;
             }
             return targetHeight;
@@ -298,10 +297,11 @@ namespace GameJam.HotUpdate
             gameConfigService.Reset();
             GameFeedback.Shutdown();
 
-            // 先拆时钟驱动，再释放策略层：反序会让驱动在最后一帧读到已释放的 service。
+            // Tear the clock driver down before the strategy: the reverse order leaves the driver reading a disposed
+            // service on its final frame.
             TeardownGameplayClock();
 
-            // 策略层释放会把 applier 复位，timeScale 一定回到 1。
+            // Disposing the strategy resets the applier, so timeScale always returns to 1.
             GameplayTime?.Dispose();
             GameplayTime = null;
 

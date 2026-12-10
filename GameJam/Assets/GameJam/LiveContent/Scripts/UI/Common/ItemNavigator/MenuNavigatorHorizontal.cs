@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.UI;
 using System;
 using System.Collections.Generic;
@@ -12,9 +12,8 @@ namespace GameJam.UI
         public Button Button;
         public Toggle Toggle;
         /// <summary>
-        /// Optional custom Transform for non-Selectable navigable items (e.g., SelectionSwitcher).
-        /// When set, this Transform is used instead of Button/Toggle for focus management.
-        /// This enables navigation support for custom composite components.
+        /// Optional transform for non-Selectable items (e.g. SelectionSwitcher); takes
+        /// precedence over Button/Toggle for focus handling.
         /// </summary>
         public Transform CustomTransform;
         public Action OnConfirm;
@@ -110,45 +109,12 @@ namespace GameJam.UI
         private System.IDisposable _deviceKindSubscription;
 
         /// <summary>
-        /// Initializes the horizontal menu navigator with the provided setup data.
+        /// Builds the navigable list and binds click/pointer handlers.
+        /// <paramref name="autoSubscribeButtonClick"/> hands every click to OnConfirm; when false
+        /// only gamepad/keyboard submit is routed and the caller owns mouse clicks.
         /// </summary>
-        /// <param name="setupData">List of navigable items (buttons) with their associated callbacks</param>
-        /// <param name="focusIndicator">Optional transform to use as a visual focus indicator</param>
-        /// <param name="allowLooping">Whether navigation should loop from first to last item and vice versa</param>
-        /// <param name="defaultFocusIndex">Index of the item to focus on initialization (default: 0)</param>
-        /// <param name="autoSubscribeButtonClick">
-        /// Controls whether MenuNavigatorHorizontal automatically subscribes to button click events.
-        /// Default: false
-        /// 
-        /// When true:
-        /// - MenuNavigatorHorizontal automatically subscribes to Button.OnClickAsObservable() for all buttons
-        /// - Button clicks (mouse, keyboard, gamepad) are handled automatically via OnConfirm callback
-        /// - ⚠️ CRITICAL WARNING: Do NOT manually subscribe to Button.OnClickAsObservable() in your UI code when this is true
-        /// - ⚠️ CRITICAL WARNING: Do NOT use Unity's Button.onClick.AddListener() or Inspector-assigned onClick events when this is true
-        /// - ⚠️ Doing so will cause duplicate event handling, duplicate callback invocations, and potential logic errors
-        /// - Recommended for simple menus where you want automatic click handling
-        /// 
-        /// When false (default):
-        /// - MenuNavigatorHorizontal still subscribes to Button.OnClickAsObservable() but only handles keyboard/gamepad confirm
-        /// - When a button is currently focused and keyboard/gamepad submit is pressed, OnConfirm callback is invoked
-        /// - Mouse clicks on buttons should be handled manually via your own subscription
-        /// - Mouse clicks on focused buttons will trigger both OnConfirm (via MenuNavigatorHorizontal) and your manual subscription
-        ///   - You should guard against duplicate handling in your manual subscription (e.g., use a flag)
-        /// - Use this option when you need custom mouse click handling but still want keyboard/gamepad to work via OnConfirm
-        /// 
-        /// Note: Mouse hover focus is always handled automatically via MenuNavigatorPointerHandler component regardless of this setting
-        /// <param name="focusIndicatorOnTop">
-        /// Controls whether the focus indicator is placed on top (last sibling) or bottom (first sibling) of the focused item's children.
-        /// Default: true (on top, rendered in front)
-        /// </param>
-        /// <param name="inputPlayer">
-        /// Optional IInputPlayer for touch confirmation gate support.
-        /// When provided, first touch after switching from gamepad only focuses, second touch confirms.
-        /// </param>
         public void Initialize(List<HorizontalNavItemSetup> setupData, Transform focusIndicator, bool allowLooping, int defaultFocusIndex = 0, bool autoSubscribeButtonClick = false, bool focusIndicatorOnTop = true, IInputPlayer inputPlayer = null)
         {
-            // Removed early return to ensure cache (active status) is refreshed even if previously initialized
-            // if (_isInitialized) return;
 
             _focusIndicator = focusIndicator;
             _allowLooping = allowLooping;
@@ -179,7 +145,7 @@ namespace GameJam.UI
 
                 int index = i;
 
-                // CustomTransform pointer handler (for non-Selectable navigable items like SelectionSwitcher)
+                // Non-Selectable items (e.g. SelectionSwitcher) get a pointer handler instead of a click binding.
                 if (item.IsCustomTransformItem && item.CachedTransform != null && item.CachedTransform.gameObject != null)
                 {
                     var customPointerHandler = item.CachedTransform.gameObject.GetComponent<MenuNavigatorPointerHandler>();
@@ -191,19 +157,18 @@ namespace GameJam.UI
                 }
                 else if (item.CachedSelectable != null && item.CachedSelectable.gameObject != null)
                 {
-                    // Button click event subscription
                     if (itemSetup.Button != null && itemSetup.Button.gameObject != null)
                     {
                         if (autoSubscribeButtonClick)
                         {
-                            // Full automatic handling: MenuNavigatorHorizontal handles all button clicks
+                            // autoSubscribeButtonClick: the navigator owns every click path.
                             var clickSubscription = item.Button.OnClickAsObservable().Subscribe(_ => OnButtonClicked(index));
                             _subscriptions.Add(clickSubscription);
                             clickSubscription.AddTo(item.CachedSelectable.gameObject);
                         }
                         else
                         {
-                            // Selective handling: Only intercept keyboard/gamepad confirm via Unity's EventSystem
+                            // Otherwise only submit on the focused item is routed; the caller owns mouse clicks.
                             var clickSubscription = item.Button.OnClickAsObservable().Subscribe(_ =>
                             {
                                 if (_isInitialized && _currentFocusIndex == index && IsItemSelectable(index))
@@ -215,7 +180,7 @@ namespace GameJam.UI
                             clickSubscription.AddTo(item.CachedSelectable.gameObject);
                         }
 
-                        // Button pointer handler for mouse hover focus support
+                        // Button pointer handler for mouse-hover focus.
                         var buttonPointerHandler = itemSetup.Button.gameObject.GetComponent<MenuNavigatorPointerHandler>();
                         if (buttonPointerHandler == null)
                         {
@@ -224,8 +189,7 @@ namespace GameJam.UI
                         buttonPointerHandler.Initialize(this, index, true, _inputPlayer);
                     }
                     
-                    // Toggle pointer handler (no onValueChanged subscription needed - 
-                    // PointerHandler intercepts clicks and prevents automatic isOn changes)
+                    // No onValueChanged subscription: the pointer handler swallows clicks so isOn never auto-toggles.
                     if (itemSetup.Toggle != null && itemSetup.Toggle.gameObject != null)
                     {
                         var togglePointerHandler = item.Toggle.gameObject.GetComponent<MenuNavigatorPointerHandler>();
@@ -242,7 +206,7 @@ namespace GameJam.UI
 
             try
             {
-                // Initialize focus state: ensure all items are unfocused first (except the one we're about to focus)
+                // Two-phase init: clear stale focus visuals first, then focus the target item.
                 // This ensures correct initial visual state when UI elements default to focused appearance
                 int targetFocusIndex = -1;
                 int itemCount = _navigableItems.Count;
@@ -253,7 +217,6 @@ namespace GameJam.UI
                 }
                 else
                 {
-                    // Find first available item
                     for (int i = 0; i < itemCount; i++)
                     {
                         if (IsItemSelectable(i))
@@ -264,7 +227,6 @@ namespace GameJam.UI
                     }
                 }
 
-                // Set all items to unfocused state first (only if they have OnUnfocused callback)
                 if (targetFocusIndex >= 0)
                 {
                     for (int i = 0; i < itemCount; i++)
@@ -286,7 +248,6 @@ namespace GameJam.UI
                     }
                 }
 
-                // Now set focus on the target item
                 if (targetFocusIndex >= 0)
                 {
                     SetFocusWithoutUnfocus(targetFocusIndex);
@@ -306,7 +267,7 @@ namespace GameJam.UI
                 UpdateFocusIndicator();
             }
             
-            // Setup device kind subscription for touch confirmation gate
+            // Must run after Cleanup(); the gate only arms when the session starts on a gamepad.
             // Must be called after Cleanup() and after _isInitialized is set
             SetupDeviceKindSubscription();
         }
@@ -450,14 +411,13 @@ namespace GameJam.UI
             if (!IsValidIndex(index)) return;
             try
             {
-                // Touch confirmation gate: first touch after gamepad→pointer does NOTHING (no focus change, no confirm)
+                // First pointer press after gamepad input is swallowed: no focus change, no confirm.
                 if (ShouldBlockTouchConfirmation())
                 {
                     ResetTouchConfirmationGate();
                     return; // First touch does nothing - no focus change, no confirm
                 }
                 
-                // Normal behavior: focus and confirm
                 SetFocus(index);
                 ConfirmSelection();
             }
@@ -471,14 +431,13 @@ namespace GameJam.UI
             _deviceKindSubscription?.Dispose();
             if (_inputPlayer == null) return;
 
-            // Reset gate state before setting up new subscription
+            // Reset first: the gate must only arm when this session actually starts on a gamepad.
             // This ensures the gate is only active when actually starting in Gamepad mode,
             // not when re-initializing from a previous Gamepad session
             _touchConfirmationRequired = false;
 
             _previousDeviceKind = _inputPlayer.ActiveDeviceKind.CurrentValue;
             
-            // If starting in Gamepad mode, first pointer click should be blocked
             if (_previousDeviceKind == InputDeviceKind.Gamepad)
             {
                 _touchConfirmationRequired = true;
@@ -489,12 +448,10 @@ namespace GameJam.UI
 
         private void OnDeviceKindChanged(InputDeviceKind newKind)
         {
-            // When switching TO Gamepad, set gate for next pointer click
             if (newKind == InputDeviceKind.Gamepad)
             {
                 _touchConfirmationRequired = true;
             }
-            // When switching FROM Gamepad to pointer device, reset gate immediately
             else if (_previousDeviceKind == InputDeviceKind.Gamepad)
             {
                 _touchConfirmationRequired = false;
@@ -508,7 +465,6 @@ namespace GameJam.UI
             if (_inputPlayer == null) return false;
             if (!_touchConfirmationRequired) return false;
             
-            // Block if gate is set and current input is a pointer device (mouse or touch)
             var currentKind = _inputPlayer.ActiveDeviceKind.CurrentValue;
             return currentKind == InputDeviceKind.Touchscreen || currentKind == InputDeviceKind.KeyboardMouse;
         }
@@ -544,7 +500,7 @@ namespace GameJam.UI
             SetFocusWithoutUnfocus(index);
         }
 
-        // Internal method to set focus without calling OnUnfocused (used during initialization)
+        // Focus without firing OnUnfocused; used by the two-phase init path.
         private void SetFocusWithoutUnfocus(int index)
         {
             _currentFocusIndex = index;
@@ -569,7 +525,7 @@ namespace GameJam.UI
 
             try
             {
-                // Refresh cache before checking selectability to ensure current active state
+                // Cached active state goes stale after rebuilds; refresh before testing selectability.
                 if (IsValidIndex(_currentFocusIndex))
                 {
                     _navigableItems[_currentFocusIndex].UpdateCache();

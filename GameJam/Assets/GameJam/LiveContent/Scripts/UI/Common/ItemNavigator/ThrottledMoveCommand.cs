@@ -22,7 +22,8 @@ namespace GameJam.UI
                 return;
             }
 
-            // UI 输入节流必须用 unscaled 时间：暂停时 timeScale 为 0，用缩放时间会让菜单动一次后再也动不了。
+            // Throttling must use unscaled time: timeScale is 0 while paused, so scaled time would move the menu
+            // once and then block it.
             double now = Time.unscaledTimeAsDouble;
             if (now - _lastExecuteTime < _throttleSeconds)
             {

@@ -4,15 +4,15 @@ using CycloneGames.UIFramework.Runtime;
 namespace GameJam.UI
 {
     /// <summary>
-    /// 打开中的窗口栈，后进先出，只有栈顶窗口处理导航输入。
-    /// 参加的是「会压输入上下文」的窗口：标题、暂停菜单、设置、教程、制作名单、二次确认、结算、全屏视频。
-    /// 常驻窗口（HUD、通知、战斗信息）不进栈，否则弹一条通知就会顶掉菜单的输入。
+    /// Stack of currently open windows, last in first out: only the top window handles navigation input.
+    /// Only windows that push an input context join the stack: title, pause menu, settings, tutorial, credits,
+    /// confirmation, results and full-screen video.
     /// </summary>
     public static class UIWindowInputFocus
     {
         private static readonly List<UIWindow> s_windows = new List<UIWindow>(8);
 
-        /// <summary>当前最上层窗口；已销毁的条目在读取时顺带剔除。</summary>
+        /// <summary>Topmost window; destroyed entries are pruned on read.</summary>
         public static UIWindow Top
         {
             get

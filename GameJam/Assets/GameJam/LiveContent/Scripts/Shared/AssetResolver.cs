@@ -10,9 +10,8 @@ using UnityEngine;
 namespace GameJam.AssetManagement
 {
     /// <summary>
-    /// Loads and persists GameObjects across scene transitions via <see cref="Object.DontDestroyOnLoad"/>.
-    /// Each entry uses <see cref="AssetRef{T}"/> for type-safe, GUID-tracked asset references that
-    /// auto-heal on rename/move and are validated by the AssetRef build-time validator.
+    /// Loads and persists GameObjects across scene transitions with <see cref="Object.DontDestroyOnLoad"/>.
+    /// Entries use <see cref="AssetRef{T}"/> references that survive rename and move and are build-time validated.
     /// </summary>
     public class AssetResolver : MonoBehaviour
     {
@@ -52,7 +51,7 @@ namespace GameJam.AssetManagement
             _assetScope = GameJamAssetRuntimeLabels.CreateAssetResolverScope(assetPackage);
             BuildRuntimeCache();
 
-            // ── Phase 1: Fire all loads in parallel ──
+            // Phase 1: fire every load in parallel.
             var tasks = new UniTask[count];
             for (int i = 0; i < count; i++)
             {
@@ -79,7 +78,7 @@ namespace GameJam.AssetManagement
 
             await UniTask.WhenAll(tasks).AttachExternalCancellation(ct);
 
-            // ── Phase 2: Instantiate based on per-entry policy ──
+            // Phase 2: instantiate according to each entry's policy.
             var immediateTasks = new UniTask[count];
             var delayedTasks = new UniTask[count];
             var manualNames = new List<string>();
@@ -309,7 +308,7 @@ namespace GameJam.AssetManagement
                 return UniTask.CompletedTask;
             }
 
-            // 资源加载的重试节奏不应随玩法时间倍率变化，否则暂停期间会一直挂住。
+            // Retry cadence must not follow gameplay time scaling, or a pause would stall loading indefinitely.
             return UniTask.Delay(TimeSpan.FromSeconds(delay), DelayType.Realtime, PlayerLoopTiming.Update, cancellationToken);
         }
 

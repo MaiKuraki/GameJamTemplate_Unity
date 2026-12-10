@@ -40,7 +40,7 @@ namespace GameJam.UI
                 var pkg = assetModule.GetPackage(GameJam.AOT.AssetPackageName.DefaultPackage);
                 if (pkg is IAddressablesCatalogMaintenance catalogMaintenance)
                 {
-                    // 新版 Addressables 适配器将版本元数据读取移到 IAddressablesCatalogMaintenance。
+                    // Newer Addressables adapters moved version metadata reads into IAddressablesCatalogMaintenance.
                     resVersion = await catalogMaintenance.ReadReleaseMetadataVersionAsync(destroyCancellationToken);
                 }
             }

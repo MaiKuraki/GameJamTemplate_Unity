@@ -33,17 +33,9 @@ namespace UnityStarter.UI
     }
 
     /// <summary>
-    /// Drives the "UI/GridWipe" shader on a full-screen UGUI Image.
-    ///
-    /// Setup: put this on a full-screen Image (Image Type = Simple), assign a
-    /// material using shader "UI/GridWipe". Progress semantics: 0 = screen fully
-    /// covered by tiles (Texture A), 1 = screen fully cleared. Because the wipe
-    /// is a pure function of Progress it can be animated in both directions.
-    ///
-    /// Scene transition: capture screenshots of the two scenes (or pre-made
-    /// textures), assign the incoming one, call Cover() -> swap scene content
-    /// onCovered -> Reveal(). Or enable Texture B to composite the revealed
-    /// image directly inside the shader.
+    /// Drives the UI/GridWipe shader on a full-screen UGUI Image.
+    /// Progress is a pure function of state: 0 = covered by tiles (Texture A), 1 = cleared, so the wipe
+    /// animates in both directions. Cover(), swap scene content, then Reveal().
     /// </summary>
     [RequireComponent(typeof(Image))]
     [DisallowMultipleComponent]
@@ -124,7 +116,6 @@ namespace UnityStarter.UI
             _instance = null;
         }
 
-        /// <summary>Pushes every serialized value into the material instance.</summary>
         public void Apply()
         {
             // Prefab editing must not create a runtime material instance: UGUI would serialize
@@ -189,7 +180,6 @@ namespace UnityStarter.UI
             Apply();
         }
 
-        /// <summary>Animates Progress from <paramref name="from"/> to <paramref name="from"/> over duration (unscaled time).</summary>
         public Coroutine Play(float from, float to, float duration)
         {
             if (_playRoutine != null)
@@ -207,10 +197,7 @@ namespace UnityStarter.UI
         /// <summary>0 -> 1: tiles clear away.</summary>
         public Coroutine Reveal(float duration) => Play(0f, 1f, duration);
 
-        /// <summary>
-        /// Full scene switch: cover with the current Texture A, invoke callback
-        /// (swap scene content / textures here), then wipe away again.
-        /// </summary>
+        /// <summary>Covers with Texture A, invokes the callback (scene swap), then wipes away.</summary>
         public IEnumerator CoverHoldReveal(float coverDuration, float holdDuration, float revealDuration, Action onCovered = null)
         {
             yield return PlayRoutine(1f, 0f, coverDuration);

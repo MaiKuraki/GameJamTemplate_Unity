@@ -6,10 +6,9 @@ using UnityEngine.EventSystems;
 namespace GameJam.UI
 {
     /// <summary>
-    /// 会压输入上下文的窗口基类。输入生命周期跟随 UIWindow 的正式窗口状态：
-    /// <see cref="OnOpened"/>、<see cref="OnClosing"/>、<see cref="SetVisible"/> 和 <see cref="OnDestroy"/>。
-    /// 业务层显隐应调用 <see cref="SetVisible"/>，窗口关闭应调用 UIService.CloseAsync，不应直接调用 SetActive。
-    /// 子类处理导航前先看 <see cref="IsInputTop"/>，避免下层窗口在子窗口打开时仍响应按键。
+    /// Window base that pushes an input context. The context follows the window lifecycle handled by
+    /// <see cref="OnOpened"/>, <see cref="OnClosing"/>, <see cref="SetVisible"/> and <see cref="OnDestroy"/>.
+    /// Toggle visibility through <see cref="SetVisible"/> and close through UIService.CloseAsync, never SetActive.
     /// </summary>
     public class GameJamUIWindow : UIWindow
     {
@@ -18,26 +17,25 @@ namespace GameJam.UI
         private IInputContextLease _windowInputContextLease;
 
         /// <summary>
-        /// 所有 UI 窗口共用同一个优先级，窗口之间只按入栈顺序决定上下；数值高于玩法上下文。
-        /// 用 static readonly 而非 const，避免被内联进热更新程序集。
+        /// All UI windows share one priority; ordering comes from the stack, which sits above gameplay contexts.
+        /// static readonly rather than const so hot-update assemblies cannot inline the value.
         /// </summary>
         private static readonly int DefaultInputPriority = 10;
 
-        /// <summary>窗口的输入优先级，需要分层的子类重写；同一层的窗口必须使用相同的值。</summary>
+        /// <summary>Input priority of this window; layered subclasses override it and must share it within a layer.</summary>
         protected virtual int InputPriority => DefaultInputPriority;
 
-        /// <summary>是否阻断下层上下文的输入，默认阻断。</summary>
+        /// <summary>Whether this window blocks the context below it. Defaults to blocking.</summary>
         protected virtual bool BlocksLowerContexts => true;
 
-        /// <summary>创建本窗口的输入上下文。</summary>
         protected InputContext CreateWindowContext(string actionMapName, string contextName)
         {
             return new InputContext(actionMapName, contextName, InputPriority, BlocksLowerContexts);
         }
 
         /// <summary>
-        /// 设置窗口使用的输入上下文。窗口已打开且可见时立即生效，否则等待打开或重新显示。
-        /// Context 本身可长期复用，只有 Lease 跟随窗口可见和打开状态切换。
+        /// Assigns the context this window uses. Takes effect immediately when the window is open and visible,
+        /// otherwise on the next open or show. The context itself is long-lived; only the lease follows visibility.
         /// </summary>
         protected void SetWindowInputContext(IInputContextController inputPlayer, InputContext context)
         {
@@ -55,7 +53,7 @@ namespace GameJam.UI
             ActivateWindowInputContext();
         }
 
-        /// <summary>本窗口是否是当前最上层的窗口。</summary>
+        /// <summary>Whether this is the topmost window in the input stack.</summary>
         protected bool IsInputTop => UIWindowInputFocus.IsTop(this);
 
         public override void SetVisible(bool visible)
@@ -81,8 +79,8 @@ namespace GameJam.UI
             UIWindowInputFocus.Push(this);
             ActivateWindowInputContext();
 
-            // 清掉 UGUI 选中态：按钮被点过后会一直保持 selected，
-            // 之后按确认键会走 EventSystem 的 Submit 直接触发它，绕过输入上下文。
+            // Clear the UGUI selection: a clicked button stays selected and a later submit would fire it through
+            // EventSystem, bypassing the input context entirely.
             if (EventSystem.current != null)
             {
                 EventSystem.current.SetSelectedGameObject(null);
@@ -91,7 +89,7 @@ namespace GameJam.UI
 
         protected override void OnClosing()
         {
-            // 开始关闭时立即交还输入，不等淡出结束或对象销毁。
+            // Hand back the input as soon as closing starts, not after the fade or destroy.
             DeactivateWindowInputContext();
             UIWindowInputFocus.Remove(this);
             base.OnClosing();

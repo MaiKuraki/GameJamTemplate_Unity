@@ -3,21 +3,22 @@ using UnityEngine;
 namespace GameJam.Service.Time
 {
     /// <summary>
-    /// 写入 Time.timeScale。慢放时同步缩短固定步长以保持物理实时步频，加速保持原步长避免单步过大穿透。
+    /// Writes Time.timeScale, shortening the fixed step in slow motion to keep physics real-time and keeping the
+    /// baseline step while accelerated so a single step cannot tunnel.
     /// </summary>
     public sealed class UnityTimeScaleApplier : IGameplayTimeApplier
     {
-        // 步长最多缩到基线的 10%：再小只是徒增物理迭代开销，视觉上已看不出差别。
+        // Step shrinks to at most 10% of the baseline: below that the extra physics iterations buy nothing visible.
         private const float MIN_FIXED_DELTA_RATIO = 0.1f;
 
         private readonly float _baseFixedDeltaTime;
 
         public UnityTimeScaleApplier()
         {
-            // 在倍率被改动之前抓基线，之后一律相对基线计算，避免多次缩放累积漂移。
-            // 基线只抓这一次：构造之后再改 Physics 步长（画质档位、物理设置面板）不会被跟踪，
-            // Reset() 会还原成这里的快照。
-            // 必须写全 UnityEngine.Time：本命名空间以 Time 结尾，会遮蔽 UnityEngine.Time。
+            // Capture the baseline before any scale is applied and always compute relative to it, so repeated scaling
+            // cannot drift. The baseline is taken once: Physics step changes made later (quality levels, a physics
+            // settings panel) are not tracked and Reset() restores this snapshot.
+            // Fully qualify UnityEngine.Time: this namespace ends in Time and would shadow it.
             _baseFixedDeltaTime = UnityEngine.Time.fixedDeltaTime;
         }
 

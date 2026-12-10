@@ -40,7 +40,7 @@ namespace GameJam.Scene
         CycloneGames.AssetManagement.Runtime.ISceneHandle subSceneHandle_Light;
         CycloneGames.AssetManagement.Runtime.ISceneHandle subSceneHandle_Proto;
 
-        // 场景退出中：阻止开场影片回调再启动对话。
+        // Scene exit in progress: stop the intro movie callback from starting a dialogue.
         private bool _isFinalizing;
 
         protected override async UniTask OnInitialize(ISceneDataReader reader, IProgress<IProgressDataStore> progress, CancellationToken cancellationToken)
@@ -76,7 +76,7 @@ namespace GameJam.Scene
 
             await GameplayFrameworkPipeline(gameplayScene, cancellationToken);
 
-            // 对话输入依赖 gameplay pipeline 已初始化。
+            // Dialogue input requires the gameplay pipeline to be initialized first.
             UIWindowDialogue dialogueWindow = await PrepareIntroDialogueAsync();
             dialogueReadySource.TrySetResult(dialogueWindow);
 
@@ -87,7 +87,7 @@ namespace GameJam.Scene
             if (sceneAssetResolver != null)
                 return sceneAssetResolver;
 
-            return FindFirstObjectByType<AssetResolver>(FindObjectsInactive.Include);
+            return FindAnyObjectByType<AssetResolver>(FindObjectsInactive.Include);
         }
 
         private async UniTask<UIWindowFullScreenMovie> PlayIntroMovieAsync(UniTask<UIWindowDialogue> dialogueReadyTask, CancellationToken cancellationToken)
@@ -135,7 +135,7 @@ namespace GameJam.Scene
                 if (dialogueWindow == null || _isFinalizing || cancellationToken.IsCancellationRequested)
                     return;
 
-                // 关闭由 UIWindowDialogue 自己在对话结束时负责，这里不再重复发起，避免两条关闭路径并发。
+                // UIWindowDialogue closes itself when the dialogue ends; closing here as well would race two close paths.
                 await dialogueWindow.StartDialogueAsync(IntroDialogueNode);
             }
             catch (OperationCanceledException)
@@ -145,7 +145,7 @@ namespace GameJam.Scene
 
         private static void ReportIntroSequenceException(Exception exception)
         {
-            // 取消是场景退出的正常路径，不记日志。
+            // Cancellation is the normal scene-exit path; do not log it.
             if (exception is OperationCanceledException)
                 return;
 
@@ -189,7 +189,7 @@ namespace GameJam.Scene
         private GameplayWorldHost ResolveWorldHost()
         {
             if (worldHost != null) return worldHost;
-            return FindFirstObjectByType<GameplayWorldHost>(FindObjectsInactive.Include);
+            return FindAnyObjectByType<GameplayWorldHost>(FindObjectsInactive.Include);
         }
 
         private async UniTask StopWorldAsync()
@@ -219,7 +219,7 @@ namespace GameJam.Scene
         {
             _isFinalizing = true;
 
-            // timeScale 是全局状态：带着暂停离开 Gameplay 会把过场一起冻住。
+            // timeScale is global: leaving Gameplay with a pause still held would freeze the transitions too.
             Singleton<GameInstance>.Instance?.GameplayTime?.ResetAll();
 
             // Framework owns World shutdown: stop it before the scene (and its Actors) go away.
@@ -229,8 +229,8 @@ namespace GameJam.Scene
             await uiService.CloseAsync(UIWindowName.HUD);
             await uiService.CloseAsync(UIWindowName.BattleInfo);
 
-            // 必须先于 CloseAsync：CloseAsync 会 Destroy 整棵窗口树，而 OptionsPresenter 的
-            // 取消清理下一帧才执行，此时访问已销毁的 OptionItem 会抛 MissingReferenceException。
+            // Must precede CloseAsync, which destroys the whole window tree: OptionsPresenter defers its cancel
+            // cleanup to the next frame, where touching a destroyed OptionItem throws.
             await StopDialogueWindowAsync(cancellationToken);
 
             await uiService.CloseAsync(UIWindowName.Dialogue);
@@ -258,7 +258,7 @@ namespace GameJam.Scene
             }
             catch (Exception exception)
             {
-                // 停止失败不阻断后续 CloseAsync。
+                // A failed stop must not block the following CloseAsync.
                 GameJamLog.Channel.Warning($"[SceneEntryPointGameplay] 停止对话失败，继续关闭窗口：{exception.Message}");
             }
         }
@@ -299,7 +299,6 @@ namespace GameJam.Scene
             if (!targetScene.IsValid()) return;
 
             // World is a pure C# object; only the GameMode MonoBehaviour may need scene migration.
-            // Move GameMode to correct scene if needed
             var gameMode = Singleton<GameInstance>.Instance.World?.GetAuthGameMode();
             if (gameMode is MonoBehaviour gameModeMono && gameModeMono != null)
             {

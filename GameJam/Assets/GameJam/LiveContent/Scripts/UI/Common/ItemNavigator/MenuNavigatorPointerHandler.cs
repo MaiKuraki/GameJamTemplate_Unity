@@ -7,17 +7,9 @@ using R3;
 namespace GameJam.UI
 {
     /// <summary>
-    /// Handles pointer events for menu navigation items (Button, Toggle, Slider, CustomTransform, etc.)
-    /// - For Button: OnPointerEnter sets focus, OnPointerClick triggers OnConfirm via Button's OnClickAsObservable subscription
-    /// - For Toggle: OnPointerEnter sets focus, click triggers OnConfirm via onValueChanged subscription
-    ///   The Toggle's isOn value is preserved; user manually controls it in OnConfirm callback
-    /// - For CustomTransform: OnPointerEnter sets focus, OnPointerClick triggers OnConfirm directly
-    ///   This enables click-to-confirm for non-Selectable navigable items like SelectionSwitcher
-    /// 
-    /// Touch Confirmation Gate:
-    /// When transitioning from Gamepad to Touchscreen input, the first touch only focuses the element.
-    /// A second touch is required to confirm the action. This prevents accidental triggers when
-    /// the cursor position jumps from (-1,-1) to the touch location.
+    /// Handles pointer input for one navigable item: hover focuses, click confirms.
+    /// Button/Toggle clicks are routed by the navigator; CustomTransform items confirm here
+    /// because they expose no Selectable.
     /// </summary>
     public class MenuNavigatorPointerHandler : MonoBehaviour, IPointerEnterHandler, IPointerDownHandler, IPointerClickHandler
     {
@@ -32,7 +24,7 @@ namespace GameJam.UI
         private bool _isProcessingToggleChange;
         private bool _isCustomTransformItem;
 
-        // Touch confirmation gate state
+        // Touch confirmation gate: the first pointer press after gamepad input only focuses.
         private IInputPlayer _inputPlayer;
         private InputDeviceKind _previousDeviceKind = InputDeviceKind.Unknown;
         private bool _touchConfirmationRequired;
@@ -69,15 +61,11 @@ namespace GameJam.UI
         {
             if (_inputPlayer == null) return;
 
-            // Reset gate state before setting up new subscription
-            // This ensures the gate is only active when actually starting in Gamepad mode,
-            // not when re-initializing from a previous Gamepad session
             _touchConfirmationRequired = false;
             _focusedIndexOnFirstTouch = -1;
 
             _previousDeviceKind = _inputPlayer.ActiveDeviceKind.CurrentValue;
             
-            // If starting in Gamepad mode, first pointer event should be blocked
             if (_previousDeviceKind == InputDeviceKind.Gamepad)
             {
                 _touchConfirmationRequired = true;
@@ -88,14 +76,11 @@ namespace GameJam.UI
 
         private void OnDeviceKindChanged(InputDeviceKind newKind)
         {
-            // When switching TO Gamepad, set gate for next pointer event
             if (newKind == InputDeviceKind.Gamepad)
             {
                 _touchConfirmationRequired = true;
                 _focusedIndexOnFirstTouch = -1;
             }
-            // When switching FROM Gamepad to pointer device, reset gate immediately
-            // This ensures all handlers' gates are reset at once, not one-by-one via pointer events
             else if (_previousDeviceKind == InputDeviceKind.Gamepad)
             {
                 _touchConfirmationRequired = false;
@@ -110,7 +95,7 @@ namespace GameJam.UI
             _toggle = GetComponent<Toggle>();
             _button = GetComponent<Button>();
             
-            // Determine if this is a CustomTransform item (no Selectable component)
+            // CustomTransform items have no Selectable component to fall back on.
             _isCustomTransformItem = _toggle == null && _button == null && GetComponent<Slider>() == null;
             
             if (_toggle != null && _interceptToggleClick)
@@ -127,18 +112,14 @@ namespace GameJam.UI
             _isProcessingToggleChange = true;
             try
             {
-                // Restore the cached value to prevent automatic isOn change
                 _toggle.SetIsOnWithoutNotify(_cachedToggleValue);
                 
-                // Check touch confirmation gate
                 if (ShouldBlockTouchConfirmation())
                 {
-                    // First touch after gamepad→touch: focus only, don't confirm
                     _focusedIndexOnFirstTouch = _index;
                     return;
                 }
                 
-                // Trigger confirm selection so user can manually control isOn in OnConfirm callback
                 if (_horizontalNavigator != null)
                 {
                     _horizontalNavigator.ConfirmSelection();
@@ -148,10 +129,8 @@ namespace GameJam.UI
                     _verticalNavigator.ConfirmSelection();
                 }
                 
-                // After OnConfirm, update cached value to reflect any changes made by user
                 _cachedToggleValue = _toggle.isOn;
                 
-                // Reset gate after successful confirmation
                 ResetTouchConfirmationGate();
             }
             finally
@@ -194,17 +173,14 @@ namespace GameJam.UI
         }
 
         /// <summary>
-        /// Checks if touch confirmation should be blocked (first touch after gamepad→touchscreen transition)
         /// </summary>
         private bool ShouldBlockTouchConfirmation()
         {
             if (_inputPlayer == null) return false;
             if (!_touchConfirmationRequired) return false;
             
-            // Only block for touchscreen input
             if (_inputPlayer.ActiveDeviceKind.CurrentValue != InputDeviceKind.Touchscreen) return false;
 
-            // If this is the first touch on this element, block confirmation
             if (_focusedIndexOnFirstTouch != _index)
             {
                 return true;
@@ -223,12 +199,8 @@ namespace GameJam.UI
         {
             if (!IsNavigatorValid()) return;
 
-            // Touch gate: first pointer event after gamepad mode should not change focus
             if (ShouldBlockPointerFocus())
             {
-                // Reset gate after first blocked pointer enter
-                // This ensures mouse hover works after the first blocked event
-                // The gate is primarily designed for touch input where cursor jumps from (-1,-1)
                 ResetTouchConfirmationGate();
                 return; // Don't change focus on this event
             }
@@ -247,10 +219,8 @@ namespace GameJam.UI
         {
             if (!IsNavigatorValid()) return;
 
-            // Touch gate: first pointer event after gamepad mode should not change focus
             if (ShouldBlockPointerFocus())
             {
-                // Reset gate after first blocked pointer down
                 ResetTouchConfirmationGate();
                 return; // Don't change focus
             }
@@ -264,7 +234,6 @@ namespace GameJam.UI
                 _verticalNavigator.SetFocusByIndex(_index);
             }
 
-            // Track first touch for confirmation gate
             if (_touchConfirmationRequired && _focusedIndexOnFirstTouch == -1)
             {
                 _focusedIndexOnFirstTouch = _index;
@@ -272,14 +241,12 @@ namespace GameJam.UI
         }
 
         /// <summary>
-        /// Checks if pointer focus should be blocked (when transitioning from Gamepad to pointer input)
         /// </summary>
         private bool ShouldBlockPointerFocus()
         {
             if (_inputPlayer == null) return false;
             if (!_touchConfirmationRequired) return false;
             
-            // Block for both touchscreen and mouse input (Steam Deck touch = mouse)
             var currentKind = _inputPlayer.ActiveDeviceKind.CurrentValue;
             return currentKind == InputDeviceKind.Touchscreen || currentKind == InputDeviceKind.KeyboardMouse;
         }
@@ -288,15 +255,11 @@ namespace GameJam.UI
         {
             if (!IsNavigatorValid()) return;
             
-            // For CustomTransform items, handle click-to-confirm here since there's no Button/Toggle subscription
-            // For Buttons, confirmation is handled by MenuNavigator's OnClickAsObservable subscription
-            // For Toggles, confirmation is handled via onValueChanged subscription in SetupComponents()
+            // Only CustomTransform items confirm here; Button/Toggle clicks are routed by the navigator.
             if (_isCustomTransformItem)
             {
-                // Check touch confirmation gate
                 if (ShouldBlockTouchConfirmation())
                 {
-                    // First touch after gamepad→touch: focus only, don't confirm
                     _focusedIndexOnFirstTouch = _index;
                     return;
                 }
@@ -310,7 +273,6 @@ namespace GameJam.UI
                     _verticalNavigator.ConfirmSelection();
                 }
 
-                // Reset gate after successful confirmation
                 ResetTouchConfirmationGate();
             }
         }

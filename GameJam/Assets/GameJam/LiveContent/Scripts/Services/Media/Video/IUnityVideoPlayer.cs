@@ -6,8 +6,7 @@ using UnityEngine;
 namespace GameJam.Service.Media
 {
     /// <summary>
-    /// Interface for controlling gameplay video playback.
-    /// Supports both callback-based and async/await workflows.
+    /// Gameplay video playback, callback-based or async.
     /// </summary>
     public interface IUnityVideoPlayer : IMediaPlayer
     {
@@ -15,19 +14,12 @@ namespace GameJam.Service.Media
         RenderTexture PreviousFrameTexture { get; }
 
         /// <summary>
-        /// Initializes the video player with the given URL.
-        /// Prepares the video on a standby player and swaps upon successful preparation.
+        /// Prepares on a standby player and swaps in once preparation succeeds.
         /// </summary>
         void InitializeVideoPlayer(in string videoUrl, bool bLoop = false, Action OnPrepared = null);
 
-        /// <summary>
-        /// Asynchronous version of InitializeVideoPlayer.
-        /// </summary>
         UniTask InitializeVideoPlayerAsync(string videoUrl, bool bLoop = false, CancellationToken cancellationToken = default);
 
-        /// <summary>
-        /// Sets the audio volume for the current video player.
-        /// </summary>
         void SetVolume(float volume);
     }
 }

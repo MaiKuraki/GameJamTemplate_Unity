@@ -12,22 +12,11 @@ using VYaml.Serialization;
 namespace GameJam.Service
 {
     /// <summary>
-    /// 设备设置的组合根。项目只拥有设置的数据形状与校验策略，存储细节全部交给 UnityStarter 包：
-    ///
-    ///   CycloneGames.Settings           权威状态、Schema 校验、变更通知
-    ///   CycloneGames.Persistence       单条记录封装、负载上限、异常分类
-    ///   CycloneGames.Persistence.VYaml  VYaml 生成 Formatter 之上的 YAML 编解码
-    ///   CycloneGames.Persistence.Unity  persistentDataPath 绑定的存储
-    ///   CycloneGames.IO                 原子文件替换（由存储适配器内部使用）
-    ///   CycloneGames.Hash               xxHash64 记录完整性（由记录读写器使用）
-    ///   CycloneGames.Logging            调用方准确的诊断
-    ///
-    /// 记录不再携带内容版本号：格式身份由编解码器的 token（vyaml-utf8-lf）承担，token 不匹配的记录
-    /// 会在反序列化前被整条拒绝。旧格式记录（# cgp-record: 1 开头）会以 RecordFormatMismatch 失败，
-    /// 由 <see cref="LoadSettings"/> 的失败分支重建默认值并覆盖写回，不做数据迁移。
-    ///
-    /// 这里的 Load/Save 保持同步：调用点都在主线程（启动流程或 UI 事件），存储层本身是异步的，
-    /// 并且按实例串行化操作。
+    /// Composition root for device settings. This project owns the schema and validation rules; record framing,
+    /// YAML, atomic replace and hashing belong to the CycloneGames.Settings and CycloneGames.Persistence packages.
+    /// Records carry no format version - identity is the codec token, so a record written by another codec is
+    /// rejected wholesale and rebuilt from defaults instead of migrated. Load/Save stay synchronous because every
+    /// caller runs on the main thread.
     /// </summary>
     public sealed class DeviceSettingsService : IDisposable
     {
@@ -90,8 +79,8 @@ namespace GameJam.Service
 
             try
             {
-                // 修订号必须在 I/O 之前捕获：读取期间若有提交成功，TryApplyLoaded 会以 RevisionConflict
-                // 拒绝这份陈旧数据，而不是用磁盘上的旧值覆盖内存里的新值。
+                // Capture the revision before I/O: a commit landing during the read makes TryApplyLoaded reject this
+                // snapshot instead of overwriting newer in-memory values with what is on disk.
                 long expectedRevision = _state.Revision;
                 PersistenceLoadResult<DeviceSettings> result = _store
                     .LoadAsync(_lifetime.Token)
@@ -116,8 +105,8 @@ namespace GameJam.Service
                 }
                 else
                 {
-                    // 旧版本或其它 codec 写下的记录会被整条拒绝，这是升级路径上的预期情况，
-                    // 不属于故障级别；其余错误码（读取失败、校验和不符等）仍然按 Error 报。
+                    // Records from an older or foreign codec are rejected wholesale: expected on upgrade, not a fault. Every
+                    // other code (read failure, checksum mismatch) still reports at Error level.
                     if (result.ErrorCode == PersistenceErrorCode.RecordFormatMismatch)
                     {
                         GameJamLog.Channel.Warning(
@@ -170,7 +159,7 @@ namespace GameJam.Service
         }
 
         /// <summary>
-        /// 通过 Schema 校验的状态机做零 GC 修改。
+        /// Zero-allocation mutation validated by the schema state machine.
         /// </summary>
         public void UpdateSettings(SettingsRefAction<DeviceSettings> update)
         {

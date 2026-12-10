@@ -4,8 +4,8 @@ using R3;
 namespace GameJam.Service.Time
 {
     /// <summary>
-    /// 玩法时间闸门：暂停与倍率在这里合成后交给 applier，UI 与音频不跟随。
-    /// 所有句柄必须 Dispose 归还；窗口销毁等异常路径用 <see cref="ReleaseAll"/> 兜底。
+    /// Gameplay time gate: pause and scale are composed here and handed to an applier; UI and audio do not
+    /// follow. Every handle must be disposed; use <see cref="ReleaseAll"/> as the fallback on teardown paths.
     /// </summary>
     public interface IGameplayTimeService : IDisposable
     {
@@ -15,18 +15,18 @@ namespace GameJam.Service.Time
 
         bool IsPaused { get; }
 
-        /// <summary>合成后的玩法倍率，不含暂停；暂停期间仍保留原值。</summary>
+        /// <summary>Composed gameplay scale without pause; the value is kept while paused.</summary>
         float Scale { get; }
 
-        /// <summary>压入一次暂停，任一暂停存在即冻结玩法时间。</summary>
+        /// <summary>Pushes one pause handle; any outstanding pause freezes gameplay time.</summary>
         GameplayTimeHandle PushPause(object owner);
 
-        /// <summary>压入一个倍率，多个倍率相乘；用于慢动作、加速、子弹时间。</summary>
+        /// <summary>Pushes a multiplier; multipliers compose for slow motion, speed-up and bullet time.</summary>
         GameplayTimeHandle PushScale(object owner, float scale);
 
         void ReleaseAll(object owner);
 
-        /// <summary>释放全部句柄并恢复 1 倍速，用于场景切换兜底。</summary>
+        /// <summary>Releases every handle and restores 1x, for scene-switch fallbacks.</summary>
         void ResetAll();
     }
 
@@ -46,7 +46,7 @@ namespace GameJam.Service.Time
 
         public float Scale { get; }
 
-        /// <summary>实际写给 applier 的倍率，暂停时为 0。</summary>
+        /// <summary>Scale actually written to the applier; 0 while paused.</summary>
         public float AppliedTimeScale { get; }
 
         public int PauseCount { get; }
@@ -81,7 +81,7 @@ namespace GameJam.Service.Time
         public static bool operator !=(GameplayTimeState left, GameplayTimeState right) => !left.Equals(right);
     }
 
-    /// <summary>暂停 / 倍率句柄，重复 Dispose 安全。</summary>
+    /// <summary>Pause or scale handle; disposing twice is safe.</summary>
     public readonly struct GameplayTimeHandle : IDisposable
     {
         private readonly GameplayTimeService _service;

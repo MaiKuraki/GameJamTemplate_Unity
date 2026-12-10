@@ -29,7 +29,8 @@ namespace GameJam.Scene
             var sceneIdentifier = new AssetManagementSceneIdentifier(
                 pkg.AsSceneLoader(),
                 ScenePath.Splash,
-                // 新版 Navigathena 集成只允许 Additive:Push 内部会先卸载当前场景(替换语义由导航器接管)。
+                // The newer Navigathena integration only supports Additive: Push unloads the current scene itself, so
+                // replacement semantics belong to the navigator.
                 LoadSceneMode.Additive,
                 bucket: GameJamAssetRuntimeLabels.Buckets.Scene.Splash);
             await GlobalSceneNavigator.Instance.Push(sceneIdentifier);

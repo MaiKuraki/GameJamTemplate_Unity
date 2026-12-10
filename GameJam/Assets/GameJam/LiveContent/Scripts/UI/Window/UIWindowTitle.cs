@@ -122,7 +122,7 @@ namespace GameJam.UI
             SetWindowInputContext(cachedInputPlayer, uiTitleContext);
         }
 
-        // 子窗口（设置、教程等）打开时，标题菜单不再响应导航。
+        // While a child window (settings, tutorial) is open the title menu stops taking navigation.
         private void OnNavigatorMove(Vector2 direction)
         {
             if (!IsInputTop) return;

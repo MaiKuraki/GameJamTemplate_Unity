@@ -228,7 +228,6 @@ namespace GameJam.UI
         #region Animation
         private void AnimateToValue(float targetValue)
         {
-            // Note: We don't CancelMotions() immediately for echo, to verify if we can merge animations
             if (_fillMotionHandle.IsActive()) _fillMotionHandle.Cancel();
             
             float normalizedTarget = GetNormalizedValue(targetValue);
@@ -242,14 +241,13 @@ namespace GameJam.UI
                 normalizedCurrent = _quantization.Quantize(normalizedCurrent);
             }
 
-            // Main fill animation - Zero GC with BindWithState
+            // Zero-GC fill animation via BindWithState.
             _fillMotionHandle = LMotion.Create(normalizedCurrent, normalizedTarget, _fillDuration)
                 .WithScheduler(MotionScheduler.UpdateIgnoreTimeScale)
                 .WithEase(_fillEase)
                 .WithOnComplete(() => _displayedValue = targetValue)
                 .Bind(OnFillAnimationUpdate);
 
-            // Echo animation logic
             if (_fillMode != ProgressBarFillMode.SingleColor && _echoFillImage != null)
             {
                 StartEchoAnimation(isDecrease, normalizedCurrent, normalizedTarget);
@@ -260,7 +258,7 @@ namespace GameJam.UI
         {
             _displayedValue = Mathf.Lerp(_minValue, _maxValue, v);
             
-            // If AnimatePerStep is enabled, snap the visual fill amount during animation too
+            // AnimatePerStep: the visual fill snaps per step during the animation as well.
             if (_quantization.Enabled && _quantization.AnimatePerStep)
             {
                 v = _quantization.Quantize(v);
@@ -272,17 +270,15 @@ namespace GameJam.UI
 
         private void StartEchoAnimation(bool isDecrease, float fromNormalized, float toNormalized)
         {
-            // Smart Echo Logic:
-            // If we are continuously decreasing (Combo), echo should stay at the high watermark
-            // and not jump down to current fill position immediately.
+            // Echo keeps the high watermark while the bar drops, so a fast combo reduction reads as one sustained
+            // echo instead of jumping down with each step.
             
             float echoStart;
             float echoEnd = toNormalized;
 
             if (isDecrease)
             {
-                // If echo is already active (waiting or playing), keep its current position as start
-                // This creates the "Combo" effect where echo stays high while health drops rapidly
+                // While an echo is pending or playing, keep its current start so the effect stays anchored.
                 if (_echoMotionHandle.IsActive())
                 {
                     echoStart = _echoFillImage.fillAmount;
@@ -295,7 +291,6 @@ namespace GameJam.UI
             }
             else
             {
-                // For increase, normally echo starts from current pos
                 echoStart = toNormalized;
                 if (_echoMotionHandle.IsActive()) _echoMotionHandle.Cancel();
             }
@@ -339,7 +334,6 @@ namespace GameJam.UI
                     }
                     else
                     {
-                        // Explicitly sync echo to target immediately when increasing
                         if (_echoMotionHandle.IsActive()) _echoMotionHandle.Cancel();
                         _echoFillImage.fillAmount = toNormalized;
                         _echoFillImage.color = new Color(0, 0, 0, 0); 
@@ -367,10 +361,8 @@ namespace GameJam.UI
             
             if (_echoFillImage != null)
             {
-                // In SingleColor mode, hide echo completely. Otherwise, sync with fill.
                 _echoFillImage.fillAmount = _fillMode == ProgressBarFillMode.SingleColor ? 0f : normalized;
                 
-                // For InverseEchoMerge, ensure immediate set clears any 'damage' color
                 if (_fillMode == ProgressBarFillMode.InverseEchoMerge)
                 {
                     _echoFillImage.color = new Color(0, 0, 0, 0);
@@ -413,7 +405,6 @@ namespace GameJam.UI
             // Always show the actual value, even if visual bar is quantized
             int displayValue = Mathf.RoundToInt(_displayedValue);
             
-            // Check if using default format (Zero-GC path)
             if (string.IsNullOrEmpty(_textFormat) || _textFormat == "{0}")
             {
                 int length = IntToChars(displayValue, _textBuffer, 0);
@@ -421,18 +412,15 @@ namespace GameJam.UI
             }
             else
             {
-                // Custom format path (Allocates)
                 _valueText.text = string.Format(_textFormat, displayValue);
             }
         }
 
         private void FormatValueSlashMax()
         {
-            // Always show the actual value / max, even if visual bar is quantized
             int currentDisplay = Mathf.RoundToInt(_displayedValue);
             int maxDisplay = Mathf.RoundToInt(_maxValue);
 
-            // Check if using default format (Zero-GC path)
             if (string.IsNullOrEmpty(_textFormat) || _textFormat == "{0} / {1}")
             {
                 int pos = 0;
@@ -453,10 +441,8 @@ namespace GameJam.UI
 
         private void FormatPercentage()
         {
-            // Use _displayedValue to animate the percentage text
             int percent = Mathf.RoundToInt(GetNormalizedValue(_displayedValue) * 100f);
 
-            // Check if using default format (Zero-GC path)
             if (string.IsNullOrEmpty(_textFormat) || _textFormat == "{0}%")
             {
                 int pos = IntToChars(percent, _textBuffer, 0);
@@ -466,7 +452,6 @@ namespace GameJam.UI
             }
             else
             {
-                // Custom format path (Allocates)
                 _valueText.text = string.Format(_textFormat, percent);
             }
         }
@@ -492,7 +477,6 @@ namespace GameJam.UI
 
             if (negative) buffer[endIndex++] = '-';
 
-            // Reverse the digits
             int left = startIndex;
             int right = endIndex - 1;
             while (left < right)

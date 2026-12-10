@@ -8,8 +8,7 @@ using CycloneGames.Factory.Runtime;
 namespace GameJam.UI.Notification
 {
     /// <summary>
-    /// Abstract base class for notification cells with pooling support.
-    /// Implements manual layout calculation for optimal performance.
+    /// Base notification cell: pooled, with manual layout instead of a Unity LayoutGroup.
     /// </summary>
     [RequireComponent(typeof(CanvasGroup))]
     public abstract class NotificationCellBase : MonoBehaviour, IPoolable<NotificationData, NotificationCellBase>
@@ -59,7 +58,6 @@ namespace GameJam.UI.Notification
         public float CellHeight => _rectTransform != null ? _rectTransform.rect.height : 0f;
         public bool IsExiting => _isExiting;
 
-        // Subclass customization points
         protected abstract Vector2 GetEnterStartOffset();
         protected abstract Vector2 GetExitEndOffset();
         protected abstract Ease GetEnterEase();
@@ -81,7 +79,6 @@ namespace GameJam.UI.Notification
             _displayDuration = data.Duration;
             _container = null;
 
-            // Setup content
             if (messageText != null)
             {
                 messageText.text = data.Message;
@@ -95,10 +92,8 @@ namespace GameJam.UI.Notification
                 if (hasIcon) iconImage.sprite = data.Icon;
             }
 
-            // Calculate layout
             UpdateLayout(data.Message, data.Icon);
 
-            // Reset visual state
             _canvasGroup.alpha = 0f;
             gameObject.SetActive(true);
         }
@@ -120,23 +115,19 @@ namespace GameJam.UI.Notification
         }
 
         /// <summary>
-        /// Called by Container after parenting.
+        /// Called by the container after it re-parents this cell.
         /// </summary>
         public void SetContainer(NotificationContainer container)
         {
             _container = container;
         }
 
-        /// <summary>
-        /// Sets target position with optional smooth animation.
-        /// </summary>
         public void SetTargetPosition(Vector2 position, bool animate = true)
         {
             _basePosition = position;
 
             if (!_isPooled) return;
 
-            // Cancel existing position animation
             if (_positionMotion.IsActive())
                 _positionMotion.Cancel();
 
@@ -155,9 +146,6 @@ namespace GameJam.UI.Notification
             _targetPosition = position;
         }
 
-        /// <summary>
-        /// Triggers enter animation from offset position.
-        /// </summary>
         public void PlayEnterAnimation()
         {
             Vector2 startOffset = GetEnterStartOffset();
@@ -166,22 +154,17 @@ namespace GameJam.UI.Notification
 
             CancelAllMotions();
 
-            // Position animation
             _enterMotion = LMotion.Create(startPos, _basePosition, enterDuration)
                 .WithScheduler(MotionScheduler.UpdateIgnoreTimeScale)
                 .WithEase(GetEnterEase())
                 .BindToAnchoredPosition(_rectTransform);
 
-            // Alpha animation
             _alphaMotion = LMotion.Create(0f, 1f, enterDuration * 0.6f)
                 .WithScheduler(MotionScheduler.UpdateIgnoreTimeScale)
                 .WithEase(Ease.OutQuad)
                 .BindToAlpha(_canvasGroup);
         }
 
-        /// <summary>
-        /// Forces immediate exit.
-        /// </summary>
         public void ForceExit()
         {
             if (_isExiting) return;
@@ -200,21 +183,18 @@ namespace GameJam.UI.Notification
             Vector2 endOffset = GetExitEndOffset();
             Vector2 endPos = _rectTransform.anchoredPosition + endOffset;
 
-            // Position animation
             _positionMotion = LMotion.Create(_rectTransform.anchoredPosition, endPos, exitDuration)
                 .WithScheduler(MotionScheduler.UpdateIgnoreTimeScale)
                 .WithEase(GetExitEase())
                 .WithOnComplete(OnExitComplete)
                 .BindToAnchoredPosition(_rectTransform);
 
-            // Alpha animation
             _alphaMotion = LMotion.Create(_canvasGroup.alpha, 0f, exitDuration)
                 .WithScheduler(MotionScheduler.UpdateIgnoreTimeScale)
                 .WithEase(Ease.InQuad)
                 .BindToAlpha(_canvasGroup);
 
-            // reposition is triggered in Update() based on repositionTriggerProgress
-            // If repositionTriggerProgress is 0, trigger immediately
+            // Reposition fires from Update() once repositionTriggerProgress passes the threshold; 0 means fire now.
             if (repositionTriggerProgress <= 0f)
             {
                 _hasTriggeredReposition = true;
@@ -234,14 +214,12 @@ namespace GameJam.UI.Notification
         {
             if (!_isPooled) return;
 
-            // Check for delayed reposition trigger based on repositionTriggerProgress
             if (_isExiting && !_hasTriggeredReposition)
             {
                 float exitProgress = (currentTime - _exitStartTime) / exitDuration;
                 if (exitProgress >= repositionTriggerProgress)
                 {
                     _hasTriggeredReposition = true;
-                    // Now trigger the stack to reposition
                     _container?.OnCellReadyForReposition();
                 }
                 return;
@@ -257,7 +235,7 @@ namespace GameJam.UI.Notification
         }
 
         /// <summary>
-        /// Manual layout calculation (no Unity LayoutGroup).
+        /// Manual layout; no Unity LayoutGroup involved.
         /// </summary>
         protected virtual void UpdateLayout(string text, Sprite icon)
         {
@@ -269,12 +247,10 @@ namespace GameJam.UI.Notification
             float spacing = hasIcon ? iconTextSpacing : 0f;
             float totalWidth = horizontalPadding + iconWidth + spacing + textWidth + horizontalPadding;
 
-            // Update cell size
             Vector2 size = _rectTransform.sizeDelta;
             size.x = totalWidth;
             _rectTransform.sizeDelta = size;
 
-            // Position elements manually
             float currentX = -totalWidth * 0.5f + horizontalPadding;
 
             if (hasIcon && iconImage != null)

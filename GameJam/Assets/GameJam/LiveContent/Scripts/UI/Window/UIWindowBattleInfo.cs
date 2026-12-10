@@ -93,9 +93,9 @@ namespace GameJam.UI
 
             _activeCount++;
 
-            // Awake 时主相机可能尚未就绪;LateUpdate 会逐帧重取并刷新位置。
-            // 这里必须容错——RegisterUnitInfo 在 Possession 事务内被调用,
-            // 抛异常会导致整个玩家登录回滚(SpawnFailed)。
+            // The main camera may not exist yet in Awake; LateUpdate re-fetches it and refreshes the position.
+            // Must stay exception-safe: RegisterUnitInfo runs inside the possession transaction, and a throw
+            // rolls back the whole player login (SpawnFailed).
             if (_mainCamera != null)
             {
                 UpdateTrackerPosition(ref tracker);

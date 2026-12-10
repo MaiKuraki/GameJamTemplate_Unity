@@ -25,52 +25,39 @@ namespace GameJam.UI
 
         [SerializeField] private DialogueRunner dialogueRunner;
 
-        // 对话结束自动关窗：窗口不关，YarnSpinnerInputAdapter 的输入上下文会一直压在栈顶，
-        // 玩法侧整张 PlayerActions map 不启用，表现为"角色不会动了"且没有任何报错。
+        // Closing on complete is mandatory: a lingering window keeps YarnSpinnerInputAdapter's input context
+        // on top of the stack, so the gameplay PlayerActions map stays disabled and the player silently
+        // stops responding.
         [SerializeField] private bool closeOnDialogueComplete = true;
 
         IUIService uiService => Singleton<GameJam.HotUpdate.GameInstance>.Instance.UIService;
 
-        // Cached singleton references
         private InputManager _inputManager;
         private IAssetModule _assetModule;
         private InputManager InputManagerInstance => _inputManager ??= Singleton<GameJam.HotUpdate.GameInstance>.Instance.Input;
         private IAssetModule AssetModuleInstance => _assetModule ??= Singleton<AddressablesModule>.Instance;
 
-        // State
         private bool _isDialogueActive;
         private readonly SemaphoreSlim _dialogueSemaphore = new(1, 1);
 
-        // Asset management
         private YarnProject _loadedProject;
         private IAssetHandle<YarnProject> _loadedProjectHandle;
         private string _loadedProjectPath;
         private bool _autoUnloadOnComplete;
 
-        // Callbacks
         private Action _onDialogueCompletedCallback;
 
-        /// <summary>
-        /// Whether a dialogue is currently playing.
-        /// </summary>
         public bool IsDialogueActive => _isDialogueActive;
 
-        /// <summary>
-        /// Whether a dialogue is loaded and ready to start.
-        /// </summary>
         public bool IsDialogueLoaded => _loadedProject != null;
 
-        /// <summary>
-        /// The path of the currently loaded YarnProject.
-        /// </summary>
         public string LoadedProjectPath => _loadedProjectPath;
 
         #region Lifecycle
 
-        // YarnSpinner 3.3 起 DialogueRunner 不再暴露 onDialogueComplete / onNodeComplete 事件：
-        // 对话结束由 RunDialogue 返回时表达，节点级回调改由 DialoguePresenterBase 承担。
-        // 这里不再需要 Awake 订阅，OnDestroy 也就不需要反注册。
-
+        // YarnSpinner 3.3 removed DialogueRunner.onDialogueComplete/onNodeComplete: completion is implied by
+        // RunDialogue returning and node callbacks moved to DialoguePresenterBase, so there is nothing to
+        // subscribe here or unsubscribe in OnDestroy.
         protected override void OnDestroy()
         {
             CancelCurrentDialogue();
@@ -89,24 +76,16 @@ namespace GameJam.UI
 
         #region Public API
 
-        /// <summary>
-        /// Loads a YarnProject file without starting any dialogue.
-        /// </summary>
-        /// <param name="yarnProjectFile">Asset path to load</param>
-        /// <param name="onLoaded">Callback when load completes (optional)</param>
-        /// <returns>True if loaded successfully</returns>
         public async UniTask<bool> LoadDialogueAsync(
             string yarnProjectFile,
             Action<bool> onLoaded = null)
         {
-            // Unload previous project if different
             if (_loadedProjectPath != yarnProjectFile)
             {
                 UnloadDialogue();
             }
             else if (_loadedProject != null)
             {
-                // Already loaded the same project
                 onLoaded?.Invoke(true);
                 return true;
             }
@@ -157,17 +136,9 @@ namespace GameJam.UI
             }
         }
 
-        /// <summary>
-        /// Starts a dialogue from the loaded YarnProject.
-        /// </summary>
-        /// <param name="dialogueName">Dialogue node/title to start (required)</param>
-        /// <param name="yarnProjectFile">Asset path (only used if no project is loaded)</param>
-        /// <param name="onCompleted">Callback when dialogue ends</param>
-        /// <param name="autoUnloadOnComplete">Auto unload assets when dialogue completes</param>
-        /// <returns>True if the dialogue ran to completion without an unexpected failure</returns>
         /// <remarks>
-        /// 内部等待 <c>DialogueRunner.RunDialogue</c>，因此本方法在整段对话结束后才返回；
-        /// 调用方通常用 <c>Forget()</c> 发起，不要用它做"已开始播放"的信号。
+        /// Awaits DialogueRunner.RunDialogue internally, so it returns only after the dialogue ends;
+        /// callers normally fire-and-forget it and must not read it as "playback started".
         /// </remarks>
         public async UniTask<bool> StartDialogueAsync(
             string dialogueName,
@@ -181,10 +152,8 @@ namespace GameJam.UI
                 return false;
             }
 
-            // Use loaded project if available
             YarnProject project = _loadedProject;
 
-            // If not loaded, load now
             if (project == null)
             {
                 if (string.IsNullOrEmpty(yarnProjectFile))
@@ -202,9 +171,6 @@ namespace GameJam.UI
             return await StartDialogueInternalAsync(project, dialogueName, onCompleted);
         }
 
-        /// <summary>
-        /// Unloads the currently loaded YarnProject and releases resources.
-        /// </summary>
         public void UnloadDialogue()
         {
             if (_loadedProjectHandle != null)
@@ -226,7 +192,7 @@ namespace GameJam.UI
         }
 
         /// <summary>
-        /// 幂等停止对话；窗口已销毁 / 对话未启动 / 已结束均安全返回。
+        /// Idempotent: returns safely when the window is destroyed, the dialogue never started, or already ended.
         /// </summary>
         public async UniTask StopDialogueAsync(CancellationToken cancellationToken = default)
         {
@@ -237,36 +203,37 @@ namespace GameJam.UI
 
             try
             {
-                // 摘掉回调：Stop() 会让 RunDialogue 返回并走到 HandleDialogueCompleted，
-                // 不清空会反向关闭本窗口造成重入。
+                // Drop the callback first: Stop() returns into HandleDialogueCompleted, which would close this
+                // window again and re-enter.
                 _onDialogueCompletedCallback = null;
 
-                // Stop() 等待的 completion 由 DialogueRunner.HandleDialogueComplete 置位，
-                // 而对话未运行时它会提前 return 不置位；必须先把这两种状态挡在外面，否则永久挂起。
+                // Stop() waits on a completion flag set by DialogueRunner.HandleDialogueComplete, which returns
+                // early without setting it when no dialogue is running. Both states must be excluded up front or
+                // the await never completes.
                 if (!_isDialogueActive || !dialogueRunner.IsDialogueRunning)
                 {
                     CleanupDialogueState();
                     return;
                 }
 
-                // 有界等待兜底：即使 completion 因竞态未触发，也不让场景退出卡死。
+                // Bounded wait backstop: scene exit must not hang even if completion never fires.
                 bool timedOut = await AwaitRunnerStopAsync()
                     .TimeoutWithoutException(TimeSpan.FromMilliseconds(StopTimeoutMs), DelayType.Realtime)
                     .AttachExternalCancellation(cancellationToken);
 
                 if (timedOut)
                 {
-                    // TimeoutWithoutException 把超时、取消与包内异常统一折叠为 true。
+                    // TimeoutWithoutException folds timeout, cancellation and package exceptions into true.
                     GameJamLog.Channel.Warning($"{DEBUG_FLAG} 停止对话未在预期时间内完成（超时 / 取消 / 包内异常），跳过等待继续清理。");
                 }
 
-                // RunOptionsAsync 的取消清理在下一帧执行，Stop() 不等它；留出有界时间，
-                // 避免窗口被 Destroy 后仍访问 OptionItem。
+                // RunOptionsAsync tears down on the next frame and Stop() does not wait for it, so leave a bounded
+                // window before the window object is destroyed under it.
                 await UniTask.Delay(CleanupDrainMs, DelayType.Realtime, cancellationToken: cancellationToken);
             }
             catch (OperationCanceledException)
             {
-                // 场景退出取消：不阻断 OnFinalize。
+                // Scene-exit cancellation must not block OnFinalize.
             }
             catch (Exception ex)
             {
@@ -284,8 +251,8 @@ namespace GameJam.UI
         }
 
         /// <summary>
-        /// 只复位本地状态；真正的取消由 <see cref="StopDialogueAsync"/> 与 DialogueRunner 的
-        /// CancelDialogue() 负责。
+        /// Resets local state only; real cancellation is owned by StopDialogueAsync and
+        /// DialogueRunner.CancelDialogue().
         /// </summary>
         public void CancelCurrentDialogue()
         {
@@ -317,13 +284,14 @@ namespace GameJam.UI
 
                 try
                 {
-                    // RunDialogue 会一直等到整段对话结束（StopDialogueAsync 的取消也会让它返回），
-                    // 这替代了 3.3 被移除的 onDialogueComplete 事件。
+                    // RunDialogue blocks until the dialogue ends (cancellation from StopDialogueAsync also returns), which
+                    // replaces the onDialogueComplete event removed in 3.3.
                     await dialogueRunner.RunDialogue(dialogueName);
                 }
                 catch (OperationCanceledException)
                 {
-                    // 停止对话或场景退出触发的取消是正常路径，收尾统一交给 HandleDialogueCompleted 判断。
+                    // Cancellation from StopDialogueAsync or scene exit is a normal path; HandleDialogueCompleted decides
+                    // the outcome.
                 }
 
                 HandleDialogueCompleted();
@@ -348,9 +316,9 @@ namespace GameJam.UI
         }
 
         /// <summary>
-        /// 对话正常结束后的收尾。取消导致 <see cref="DialogueRunner.RunDialogue"/> 提前返回时
-        /// <see cref="_isDialogueActive"/> 已被 <see cref="StopDialogueAsync"/> 或
-        /// <see cref="OnDestroy"/> 复位，这里直接跳过，避免重复回调与重复关窗。
+        /// Cleanup after a normal end. When cancellation makes RunDialogue return early, _isDialogueActive was
+        /// already reset by StopDialogueAsync or OnDestroy, so this skips to avoid duplicate callbacks and a
+        /// second window close.
         /// </summary>
         private void HandleDialogueCompleted()
         {
@@ -362,7 +330,7 @@ namespace GameJam.UI
             Action completed = _onDialogueCompletedCallback;
             if (completed != null)
             {
-                // 回调抛异常不能吃掉后续的清理与关窗：旧实现依赖 UnityEvent 吞异常，现在由这里兜住。
+                // A throwing callback must not swallow the remaining cleanup and window close.
                 try
                 {
                     completed();
@@ -375,7 +343,6 @@ namespace GameJam.UI
 
             CleanupDialogueState();
 
-            // Auto unload if requested
             if (_autoUnloadOnComplete)
             {
                 UnloadDialogue();
@@ -392,7 +359,7 @@ namespace GameJam.UI
 
         private void CloseSelf()
         {
-            // 已经在关闭流程里（调用方自己关了）就不再发起第二次，否则 UIService 会报 joined close。
+            // Already inside a close started by the caller: a second request makes UIService report a joined close.
             if (State == UIWindowState.Closing || State == UIWindowState.Closed) return;
 
             uiService?.CloseAsync(UIWindowName.Dialogue).Forget();

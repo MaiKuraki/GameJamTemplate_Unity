@@ -6,13 +6,13 @@ using CycloneGames.Factory.Runtime;
 namespace GameJam.UI.Notification
 {
     /// <summary>
-    /// Static pool system for notification cells.
-    /// Thread-safe with automatic scaling.
-    /// Handles scene changes by clearing invalid pooled objects.
+    /// Static, thread-safe pool for notification cells; drops all pools when a scene unloads.
     /// </summary>
     public static class NotificationPoolSystem
     {
-        private static readonly ConcurrentDictionary<int, ObjectPool<NotificationData, NotificationCellBase>> _pools = new();
+        // Keyed by the prefab reference: instance ids became 64-bit entity ids in 6000.6 and GetInstanceID
+        // is a compile error in 6000.7, while reference keys behave the same on 2022 and 6.x.
+        private static readonly ConcurrentDictionary<NotificationCellBase, ObjectPool<NotificationData, NotificationCellBase>> _pools = new();
         private static readonly object _poolCreationLock = new();
         private static readonly DefaultUnityObjectSpawner _spawner = new();
 
@@ -20,9 +20,6 @@ namespace GameJam.UI.Notification
         private static bool _initialized;
         private static bool _sceneCallbackRegistered;
 
-        /// <summary>
-        /// Ensures the pool system is initialized with a persistent root.
-        /// </summary>
         public static void EnsureInitialized()
         {
             if (_initialized && _root != null) return;
@@ -31,13 +28,11 @@ namespace GameJam.UI.Notification
             {
                 if (_initialized && _root != null) return;
 
-                // Create persistent root
                 var go = new GameObject("[NotificationPoolSystem]");
                 Object.DontDestroyOnLoad(go);
                 _root = go.transform;
                 _initialized = true;
 
-                // Register for scene changes to clear invalid pooled objects
                 if (!_sceneCallbackRegistered)
                 {
                     SceneManager.sceneUnloaded += OnSceneUnloaded;
@@ -48,58 +43,46 @@ namespace GameJam.UI.Notification
 
         private static void OnSceneUnloaded(UnityEngine.SceneManagement.Scene scene)
         {
-            // Clear all pools when scene unloads since pooled objects get destroyed
             ClearPools();
         }
 
-        /// <summary>
-        /// Registers a prefab for pooling. Safe to call multiple times.
-        /// </summary>
         public static void RegisterPrefab(NotificationCellBase prefab, int initialCapacity = 4)
         {
             if (prefab == null) return;
 
             EnsureInitialized();
 
-            int key = prefab.GetInstanceID();
-            if (_pools.ContainsKey(key)) return;
+            if (_pools.ContainsKey(prefab)) return;
 
             lock (_poolCreationLock)
             {
-                if (_pools.ContainsKey(key)) return;
+                if (_pools.ContainsKey(prefab)) return;
 
                 var factory = new MonoPrefabFactory<NotificationCellBase>(_spawner, prefab, _root);
                 var pool = new ObjectPool<NotificationData, NotificationCellBase>(
                         factory: factory,
                         initialCapacity: initialCapacity
                 );
-                _pools.TryAdd(key, pool);
+                _pools.TryAdd(prefab, pool);
             }
         }
 
-        /// <summary>
-        /// Spawns a notification cell from the pool.
-        /// </summary>
         public static NotificationCellBase Spawn(NotificationCellBase prefab, in NotificationData data)
         {
             if (prefab == null) return null;
 
             EnsureInitialized();
 
-            int key = prefab.GetInstanceID();
-            if (!_pools.TryGetValue(key, out var pool))
+            if (!_pools.TryGetValue(prefab, out var pool))
             {
                 RegisterPrefab(prefab);
-                if (!_pools.TryGetValue(key, out pool))
+                if (!_pools.TryGetValue(prefab, out pool))
                     return null;
             }
 
             return pool.Spawn(data);
         }
 
-        /// <summary>
-        /// Clears all pools. Called on scene unload to remove destroyed objects.
-        /// </summary>
         public static void ClearPools()
         {
             foreach (var pool in _pools.Values)
@@ -108,9 +91,6 @@ namespace GameJam.UI.Notification
             }
         }
 
-        /// <summary>
-        /// Fully disposes the pool system.
-        /// </summary>
         public static void Dispose()
         {
             if (!_initialized) return;

@@ -19,8 +19,8 @@ namespace GameJam.Gameplay
         PooledBattleUnitWidget cachedBattleUnitWidget;
         UIWindowBattleInfo cachedBattleInfoWindow;
 
-        // 新版 Pawn 将 PossessedBy/UnPossessed 合并为单一控制器变更钩子:
-        // 获得 Control 时 oldController == null,失去 Control 时 newController == null。
+        // The newer Pawn merges PossessedBy and UnPossessed into one controller-change hook: oldController is null
+        // on gaining control and newController is null on losing it.
         protected override void NotifyControllerChanged(Controller oldController, Controller newController)
         {
             base.NotifyControllerChanged(oldController, newController);

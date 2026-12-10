@@ -1,30 +1,30 @@
 namespace GameJam.Service.Time
 {
     /// <summary>
-    /// 玩法代码读的可缩放时钟。与 Time.deltaTime 的区别：暂停时严格为 0，且不依赖全局 timeScale，
-    /// 所以联机 tick、单机慢动作都能用同一份玩法代码。
+    /// Scaled clock readable by gameplay code. Unlike Time.deltaTime it is exactly 0 while paused and does not
+    /// depend on global timeScale, so network ticks and local slow motion share the same gameplay code.
     /// </summary>
     public interface IGameplayClock
     {
-        /// <summary>已乘玩法倍率；暂停时为 0。用于 Update 类逻辑。</summary>
+        /// <summary>Scaled by the gameplay multiplier; 0 while paused. Use for Update-style logic.</summary>
         float DeltaTime { get; }
 
-        /// <summary>未乘倍率的真实帧时长，已按单帧上限夹住；UI 与表现层计时用它。</summary>
+        /// <summary>Unscaled frame delta, clamped per frame; use for UI and presentation timing.</summary>
         float UnscaledDeltaTime { get; }
 
         /// <summary>
-        /// 一个固定步对应的玩法时长，暂停时为 0。慢放时由 applier 同步缩短，加速时刻意保持基线步长。
-        /// FixedUpdate 类 tick 必须用它：那里的 <see cref="DeltaTime"/> 是帧时长，不是步长。
+        /// Gameplay duration of one fixed step, 0 while paused. The applier shortens it in slow motion and keeps the
+        /// baseline while accelerated. FixedUpdate ticks must use this: DeltaTime there is the frame delta, not the step.
         /// </summary>
         float FixedDeltaTime { get; }
 
-        /// <summary>累计玩法时间：受倍率影响，暂停不增长。</summary>
+        /// <summary>Accumulated gameplay time: scaled by the multiplier, frozen while paused.</summary>
         double Time { get; }
 
-        /// <summary>累计真实时间。</summary>
+        /// <summary>Accumulated unscaled time.</summary>
         double UnscaledTime { get; }
 
-        /// <summary>推进次数，与驱动帧对齐；暂停期间仍然递增。</summary>
+        /// <summary>Tick count aligned with the driver frames; keeps rising while paused.</summary>
         long Tick { get; }
 
         bool IsPaused { get; }

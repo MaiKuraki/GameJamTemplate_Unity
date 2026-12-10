@@ -16,7 +16,7 @@ namespace GameJam.Services.Platform
         public static MainCamera Instance { get; private set; }
 
         /// <summary>Single access point for the scene's main camera.</summary>
-        public static MainCamera Get() => Instance != null ? Instance : UnityEngine.Object.FindFirstObjectByType<MainCamera>();
+        public static MainCamera Get() => Instance != null ? Instance : UnityEngine.Object.FindAnyObjectByType<MainCamera>();
         public Camera CameraInst => _camera;
 
         private UniversalAdditionalCameraData _urpCameraData;

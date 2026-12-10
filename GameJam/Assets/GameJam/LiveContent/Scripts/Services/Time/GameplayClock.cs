@@ -1,13 +1,14 @@
 namespace GameJam.Service.Time
 {
     /// <summary>
-    /// 纯 C# 时钟：不读引擎时间，只接受外部推进，因此可脱离引擎单测，也能被联机 tick 驱动。
+    /// Pure C# clock: advanced from outside rather than reading engine time, so it unit-tests without an
+    /// engine and can be driven by network ticks.
     /// </summary>
     public sealed class GameplayClock : IGameplayClock
     {
         /// <summary>
-        /// 单帧上限。切后台、断点、编辑器卡顿后的一帧可能长达数秒，
-        /// 不夹住会让玩法逻辑一帧位移几秒的距离（瞬移、穿墙）。
+        /// Per-frame cap. A frame after a stall can span seconds, and without the clamp gameplay logic moves
+        /// seconds of distance at once (teleports, wall clipping).
         /// </summary>
         public const float MAX_DELTA_SECONDS = 0.25f;
 
@@ -28,11 +29,11 @@ namespace GameJam.Service.Time
         public bool IsPaused { get; private set; }
 
         /// <summary>
-        /// 推进一帧。
+        /// Advances one frame.
         /// </summary>
         /// <param name="stamp">
-        /// 驱动侧时间戳：Unity 传 <c>Time.frameCount</c>，联机驱动传 tick 序号。
-        /// 相同戳的重复调用会被丢弃，避免出现第二个驱动时时间被推进两倍。
+        /// Driver-side stamp: Unity passes Time.frameCount, a network driver passes a tick index. Repeated calls
+        /// with the same stamp are dropped so a second driver cannot advance time twice.
         /// </param>
         public void Advance(float unscaledDeltaTime, float fixedDeltaTime, float scale, bool isPaused, long stamp)
         {
@@ -61,7 +62,7 @@ namespace GameJam.Service.Time
                 fixedDeltaTime = MAX_DELTA_SECONDS;
             }
 
-            // 倍率为 NaN / 0 / 负数时按 0 处理：宁可这一帧不动，也不要污染累计时间。
+            // NaN, zero or negative scale is treated as 0: better to freeze this frame than to poison accumulated time.
             if (!(scale > 0f) || float.IsInfinity(scale))
             {
                 scale = 0f;
@@ -78,8 +79,8 @@ namespace GameJam.Service.Time
         }
 
         /// <summary>
-        /// 停止推进并把本帧时长归零，供驱动被停用（宿主 inactive）时调用。
-        /// 不清零的话，消费方会一直读到停用前那一帧的时长，表现为「暂停了仍在动」。
+        /// Stops advancing and zeroes this frame's delta when the driver is disabled. Without zeroing, consumers
+        /// keep reading the last delta before the host went inactive and appear to move while paused.
         /// </summary>
         public void Halt()
         {

@@ -6,10 +6,7 @@ using CycloneGames.Factory.Runtime;
 namespace GameJam.UI
 {
     /// <summary>
-    /// A pooled widget that displays information about a battle unit:
-    /// - HP Bar
-    /// - Name
-    /// - Avatar/Icon
+    /// Displays one battle unit: HP bar, name and avatar icon.
     /// </summary>
     [AddComponentMenu("GameJam/UI/Battle/Pooled Battle Unit Widget")]
     public class PooledBattleUnitWidget : MonoBehaviour, IPoolable
@@ -19,7 +16,6 @@ namespace GameJam.UI
         [SerializeField] private TMP_Text _nameText;
         [SerializeField] private Image _avatarImage;
         
-        // Expose HP Bar for configuration if needed
         public AdvancedProgressBar HPBar => _hpBar;
 
         public void Setup(string unitName, Sprite avatarIcon, float initialHP = -1f, float maxHP = -1f)
@@ -56,13 +52,6 @@ namespace GameJam.UI
         {
             gameObject.SetActive(true);
             
-            // Nested poolable initialization if needed?
-            // The HPBar inside is a component on child, not spawned separately here.
-            // But if PooledAdvancedProgressBar needs spawn logic, we might need to call it?
-            // "PooledAdvancedProgressBar.OnSpawned" effectively just sets Active=true.
-            // Since we set Active=true here, the child components awake/enable naturally.
-            // So we don't need to manually call OnSpawned on the child bar unless it does specific logic.
-            // PooledAdvancedProgressBar.OnSpawned only does gameObject.SetActive(true).
         }
 
         public void OnDespawned()

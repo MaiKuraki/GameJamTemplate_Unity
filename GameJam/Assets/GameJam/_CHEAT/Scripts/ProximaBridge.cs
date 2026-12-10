@@ -5,14 +5,10 @@ using UnityEngine;
 namespace GameJam.Cheat.Runtime
 {
     /// <summary>
-    /// Optional bridge to the commercial Proxima remote-debug package.
-    ///
-    /// Every Proxima type is resolved by reflection, so an open-source build without
-    /// com.virtualmaker.proxima compiles and runs unchanged: IsAvailable becomes false and the
-    /// "Proxima Remote Debug" page is simply never registered. No errors, no missing scripts.
-    ///
-    /// To strip the commercial dependency: remove the manifest entry and the
-    /// Packages/com.virtualmaker.proxima folder. No C# change is required.
+    /// Optional bridge to the commercial Proxima remote-debug package. Every Proxima type is resolved by
+    /// reflection, so an open-source build without com.virtualmaker.proxima compiles and runs unchanged:
+    /// IsAvailable stays false and the debug page is never registered. To drop the dependency, remove the
+    /// manifest entry and the package folder; no C# change is required.
     /// </summary>
     public static class ProximaBridge
     {
@@ -36,8 +32,7 @@ namespace GameJam.Cheat.Runtime
 
             try
             {
-                UnityEngine.Object[] existing = UnityEngine.Object.FindObjectsByType(
-                    _inspectorType, FindObjectsInactive.Include, FindObjectsSortMode.None);
+                UnityEngine.Object[] existing = FindAllIncludingInactive(_inspectorType);
                 if (existing.Length > 0) return existing[0] as Component;
 
                 var go = new GameObject("ProximaInspector");
@@ -58,6 +53,17 @@ namespace GameJam.Cheat.Runtime
             }
         }
 
+        // 6000.7 deprecated the FindObjectsSortMode overloads in favour of unordered lookups; earlier
+        // editors only expose the sorted form.
+        private static UnityEngine.Object[] FindAllIncludingInactive(Type type)
+        {
+#if UNITY_6000_7_OR_NEWER
+            return UnityEngine.Object.FindObjectsByType(type, FindObjectsInactive.Include);
+#else
+            return UnityEngine.Object.FindObjectsByType(type, FindObjectsInactive.Include, FindObjectsSortMode.None);
+#endif
+        }
+
         public static void StartServer(Component inspector)
         {
             if (!IsAvailable || inspector == null) return;
@@ -76,7 +82,7 @@ namespace GameJam.Cheat.Runtime
             }
             catch (Exception)
             {
-                // Optional package failed: silently disabled.
+                // Optional package unavailable: the feature stays disabled.
             }
         }
 
@@ -147,7 +153,6 @@ namespace GameJam.Cheat.Runtime
             }
             catch (Exception)
             {
-                // Optional package failed: silently disabled.
             }
         }
 

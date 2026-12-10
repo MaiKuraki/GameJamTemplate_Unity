@@ -7,8 +7,8 @@ using UnityEngine;
 namespace GameJam.Gameplay
 {
     /// <summary>
-    /// 项目相机管理器：把框架的 ViewTarget 同步给 CinemachineCamera。
-    /// 项目没挂 CinemachineCameraOutput，CameraPose 到不了 Cinemachine，这里只补"相机跟谁"。
+    /// Syncs the framework's ViewTarget onto CinemachineCamera. The project has no CinemachineCameraOutput,
+    /// so CameraPose never reaches Cinemachine; this only supplies the follow target.
     /// </summary>
     public class GameJamCameraManager : CameraManager
     {
@@ -18,7 +18,7 @@ namespace GameJam.Gameplay
         {
             base.Awake();
 
-            // GetComponentInChildren 含自身，一次覆盖同物体和子物体。
+            // GetComponentInChildren includes this object, covering both cases in one call.
             if (cinemachineCamera == null)
                 cinemachineCamera = GetComponentInChildren<CinemachineCamera>(includeInactive: true);
 
@@ -26,7 +26,7 @@ namespace GameJam.Gameplay
                 GameJamLog.Channel.Warning("[GameJamCameraManager] 未找到 CinemachineCamera，相机不会跟随 ViewTarget。");
         }
 
-        // 框架唯一的 ViewTarget 出口：登录初始化、Possess、UnPossess、显式切换都会走到这里。
+        // The framework's only ViewTarget outlet: login, Possess, UnPossess and explicit switches all land here.
         public override void SetViewTarget(Transform NewTargetTF)
         {
             base.SetViewTarget(NewTargetTF);
@@ -39,7 +39,8 @@ namespace GameJam.Gameplay
             base.OnWorldUnbound(reason);
         }
 
-        // 换目标时丢弃上一帧状态，让相机直接贴到跟随位，而不是从原点飘过来。
+        // Dropping the previous frame's state on a target change snaps the camera to the follow pose instead of
+        // easing in from the origin.
         private void ApplyTrackingTarget(Transform target)
         {
             if (cinemachineCamera == null) return;

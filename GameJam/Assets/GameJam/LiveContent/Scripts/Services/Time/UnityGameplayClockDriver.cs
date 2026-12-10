@@ -3,8 +3,8 @@ using UnityEngine;
 namespace GameJam.Service.Time
 {
     /// <summary>
-    /// 每帧把 Time.unscaledDeltaTime 与策略层当前状态推进给 <see cref="GameplayClock"/>。
-    /// 执行序取 -10000，早于 GameplayWorldTickDriver(-9999)，保证玩法 tick 读到的是本帧已推进的时钟。
+    /// Advances <see cref="GameplayClock"/> with Time.unscaledDeltaTime and the current strategy state each frame.
+    /// Runs at -10000, before GameplayWorldTickDriver (-9999), so gameplay ticks read this frame's clock.
     /// </summary>
     [AddComponentMenu("")]
     [DefaultExecutionOrder(-10000)]
@@ -20,7 +20,7 @@ namespace GameJam.Service.Time
             _timeService = timeService;
         }
 
-        /// <summary>解绑后不再推进；销毁前调用，避免读到已释放的策略层。</summary>
+        /// <summary>Stops advancing after unbinding; call before destroy so it cannot read a disposed strategy.</summary>
         public void Unbind()
         {
             _clock = null;
@@ -35,8 +35,8 @@ namespace GameJam.Service.Time
             }
 
             GameplayTimeState state = _timeService.Current;
-            // 必须写全 UnityEngine.Time：本命名空间以 Time 结尾，会遮蔽 UnityEngine.Time。
-            // frameCount 作为推进戳，保证同帧重复驱动不会把时间推进两倍。
+            // Fully qualify UnityEngine.Time: this namespace ends in Time and would shadow it.
+            // frameCount is the advance stamp, so driving twice in one frame cannot advance time twice.
             _clock.Advance(
                 UnityEngine.Time.unscaledDeltaTime,
                 UnityEngine.Time.fixedDeltaTime,
@@ -47,7 +47,7 @@ namespace GameJam.Service.Time
 
         private void OnDisable()
         {
-            // 宿主 inactive 后 Update 不再执行，先把停用前那一帧的时长清掉。
+            // Update stops running once the host is inactive, so clear the delta captured on the last active frame.
             _clock?.Halt();
         }
 

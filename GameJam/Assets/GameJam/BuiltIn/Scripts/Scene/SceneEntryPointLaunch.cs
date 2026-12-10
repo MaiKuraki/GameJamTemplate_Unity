@@ -17,7 +17,7 @@ namespace GameJam.AOT
         protected override async UniTask OnInitialize(ISceneDataReader reader, IProgress<IProgressDataStore> progress, CancellationToken cancellationToken)
         {
             var pkg = await AssetPackageBootstrap.EnsureDefaultPackageAsync(assetModule, cancellationToken);
-            // 新版 AssetManagement 将场景能力拆分到 IAssetSceneLoader;Addressables 包实现同时具备该能力。
+            // The newer AssetManagement split scene loading into IAssetSceneLoader; the Addressables package implements it.
             var sceneLoader = pkg as IAssetSceneLoader;
             if (sceneLoader == null)
             {
@@ -27,7 +27,7 @@ namespace GameJam.AOT
             var sceneIdentifier = new AssetManagementSceneIdentifier(
                 sceneLoader,
                 "Assets/GameJam/LiveContent/Scenes/Scene_Initial.unity",
-                // 新版 Navigathena 集成只允许 Additive:Push 内部会先卸载当前场景(替换语义由导航器接管)。
+                // The newer Navigathena integration only supports Additive: Push unloads the current scene itself.
                 LoadSceneMode.Additive,
                 bucket: AotAssetRuntimeLabels.Buckets.BootstrapScene);
             await GlobalSceneNavigator.Instance.Push(sceneIdentifier);

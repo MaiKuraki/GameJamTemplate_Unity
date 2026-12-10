@@ -28,7 +28,6 @@ namespace GameJam.UI
         [SerializeField] Transform TF_TabsMenuRoot;
         [SerializeField] RectTransform RTF_TabsMenuGamePadIndicator;
         [SerializeField] MenuNavigatorHorizontal navigator_TabsMenu;
-        // [SerializeField] Transform TF_TabsNavigationIndicator;
 
         [SerializeField] Toggle Tgl_Audio;
         [SerializeField] Toggle Tgl_Graphics;
@@ -75,8 +74,8 @@ namespace GameJam.UI
         {
             base.OnOpened();
 
-            // 在打开时压上下文：Start 只保证「对象创建时」执行一次，
-            // 输入层的顺序必须跟窗口打开顺序一致。
+            // Push the context on open rather than in Start: Start runs once at creation, while input layer order
+            // must follow the order in which windows open.
             BindInput();
         }
 
@@ -181,10 +180,8 @@ namespace GameJam.UI
 
             TF_AudioTab?.gameObject?.SetActive(true);
 
-            //  Sync GamePad indicator width
             SyncGamePadIndicatorWidthAsync().Forget();
             
-            // Initialize child pages with input player
             if (audioSettingsPage != null) audioSettingsPage.Initialize(cachedInputPlayer);
             if (graphicsSettingsPage != null) graphicsSettingsPage.InitializeOptionsSwitcher(cachedInputPlayer).Forget();
         }
@@ -224,9 +221,6 @@ namespace GameJam.UI
         }
 
         #region Child Page Input Routing
-        /// <summary>
-        /// Routes navigation input to the currently active tab's navigator.
-        /// </summary>
         private void OnNavigatorMove(Vector2 direction)
         {
             if (!IsInputTop) return;
@@ -241,9 +235,6 @@ namespace GameJam.UI
             }
         }
 
-        /// <summary>
-        /// Routes confirm input to the currently active tab's navigator.
-        /// </summary>
         private void OnNavigatorConfirm()
         {
             if (!IsInputTop) return;
@@ -267,7 +258,6 @@ namespace GameJam.UI
 
         void OnUnfucusedTabsMenu(Transform targetTF)
         {
-            // TF_TabsNavigationIndicator?.gameObject?.SetActive(false);
         }
         #endregion
     }

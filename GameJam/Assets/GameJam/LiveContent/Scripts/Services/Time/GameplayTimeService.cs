@@ -5,8 +5,8 @@ using R3;
 namespace GameJam.Service.Time
 {
     /// <summary>
-    /// 暂停与倍率的合成器：任一暂停句柄存在即冻结，多个倍率相乘，结果交给 applier 落地。
-    /// 只在主线程使用；不引用 UnityEngine，便于脱离引擎单测。
+    /// Composes pause and scale: any outstanding pause freezes, scales multiply, and the result goes to an
+    /// applier. Main-thread only, and free of UnityEngine so it unit-tests without an engine.
     /// </summary>
     public sealed class GameplayTimeService : IGameplayTimeService
     {
@@ -22,8 +22,8 @@ namespace GameJam.Service.Time
         private bool _isDisposed;
 
         /// <param name="applier">
-        /// 时间载体。要同时驱动多个载体（例如引擎时钟 + WorldTime）传
-        /// <see cref="CompositeGameplayTimeApplier"/>，策略层不感知数量差异。
+        /// The carrier that receives the scale. Pass <see cref="CompositeGameplayTimeApplier"/> to drive several
+        /// carriers (engine clock plus WorldTime); the strategy does not need to know how many there are.
         /// </param>
         public GameplayTimeService(IGameplayTimeApplier applier)
         {

@@ -4,8 +4,7 @@ using UnityEngine;
 namespace GameJam.UI.Notification
 {
     /// <summary>
-    /// Manages notification stacking for a single anchor point.
-    /// Implements manual layout calculation for optimal performance.
+    /// Manages notification stacking for one anchor point, laying out cells by hand.
     /// </summary>
     public sealed class NotificationContainer : MonoBehaviour
     {
@@ -65,9 +64,6 @@ namespace GameJam.UI.Notification
             TrySpawnPending();
         }
 
-        /// <summary>
-        /// Removes a cell and triggers smooth stack repositioning.
-        /// </summary>
         public void RemoveCell(NotificationCellBase cell)
         {
             if (cell == null) return;
@@ -79,8 +75,7 @@ namespace GameJam.UI.Notification
         }
 
         /// <summary>
-        /// Called when an exiting cell reaches the reposition trigger point.
-        /// Triggers smooth repositioning for remaining cells.
+        /// Called when an exiting cell reaches the reposition trigger point; re-lays out the rest.
         /// </summary>
         public void OnCellReadyForReposition()
         {
@@ -88,8 +83,7 @@ namespace GameJam.UI.Notification
         }
 
         /// <summary>
-        /// Simple stack layout: exiting cells are always skipped.
-        /// Non-exiting cells are positioned sequentially.
+        /// Sequential stack layout; exiting cells are skipped.
         /// </summary>
         private void RecalculateStackLayout(bool animateExisting)
         {
@@ -102,7 +96,6 @@ namespace GameJam.UI.Notification
                 var cell = _activeCells[i];
                 if (cell == null) continue;
 
-                // Skip all exiting cells - they don't affect layout
                 if (cell.IsExiting)
                 {
                     continue;
@@ -111,13 +104,11 @@ namespace GameJam.UI.Notification
                 float cellWidth = cell.RectTransform.rect.width;
                 float cellHeight = cell.CellHeight;
 
-                // Calculate Y position (centered on cell height)
                 float yPosition = currentY + (cellHeight * 0.5f * yDirection);
                 float xPosition = GetXPositionForAnchor(cellWidth);
 
                 Vector2 targetPos = new Vector2(xPosition, yPosition);
 
-                // New cells (alpha near 0) don't animate position, just set directly
                 bool shouldAnimate = animateExisting && cell.CanvasGroup.alpha > 0.01f;
                 cell.SetTargetPosition(targetPos, shouldAnimate);
 
@@ -125,9 +116,6 @@ namespace GameJam.UI.Notification
             }
         }
 
-        /// <summary>
-        /// Gets X position offset based on anchor.
-        /// </summary>
         private float GetXPositionForAnchor(float cellWidth)
         {
             float halfWidth = cellWidth * 0.5f;
@@ -141,9 +129,6 @@ namespace GameJam.UI.Notification
             };
         }
 
-        /// <summary>
-        /// Determines stack direction based on anchor position.
-        /// </summary>
         private bool IsDownwardStack()
         {
             return anchor == NotificationAnchor.TopLeft
@@ -151,9 +136,6 @@ namespace GameJam.UI.Notification
                 || anchor == NotificationAnchor.TopCenter;
         }
 
-        /// <summary>
-        /// Clears all active notifications immediately.
-        /// </summary>
         public void ClearAll()
         {
             _pendingNotifications.Clear();

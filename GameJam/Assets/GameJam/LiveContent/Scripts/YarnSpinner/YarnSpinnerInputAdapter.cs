@@ -108,7 +108,8 @@ namespace GameJam.UI
                 HandleMouseSelection();
             }
 
-            // 键鼠与手柄共用同一选中索引，此处每帧校正一次高亮，避免两者互相覆盖。
+            // Keyboard/mouse and gamepad share one selection index; correcting the highlight each frame keeps the two
+            // from overwriting each other.
             EnsureGamepadSelectionIntegrity();
         }
 
@@ -132,7 +133,6 @@ namespace GameJam.UI
                 var optionItem = result.gameObject.GetComponentInParent<OptionItem>();
                 if (optionItem != null)
                 {
-                    // Find index of this item
                     for (int i = 0; i < activeOptionCount; i++)
                     {
                         if (optionItemsBuffer[i] == optionItem)
@@ -252,7 +252,7 @@ namespace GameJam.UI
 
             if (dialogueRunner != null)
             {
-                // 3.3 起 RequestNextLine 已废弃并转发到 RequestNextContent（语义扩展为 line/command/option 通用）。
+                // RequestNextLine is deprecated since 3.3 and forwards to RequestNextContent (line, command, option).
                 dialogueRunner.RequestNextContent();
             }
             else

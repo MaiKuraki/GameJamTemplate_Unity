@@ -4,17 +4,17 @@ using UnityEngine;
 namespace GameJam.Service
 {
     /// <summary>
-    /// <see cref="DeviceSettings"/> 的默认值、克隆边界与校验策略。
-    /// 由 CycloneGames.Settings 承担：非法候选在进入持久化层之前就会被状态机拒绝。
+    /// Defaults, clone boundary and validation policy for <see cref="DeviceSettings"/>, enforced by
+    /// CycloneGames.Settings: an invalid candidate is rejected before it reaches persistence.
     ///
-    /// 这里不再声明内容版本号：持久化记录的身份由编解码器 token（vyaml-utf8-lf）表达，
-    /// 负载结构一旦变化就应换 token，旧记录会被整条拒绝而不是按版本号迁移。
+    /// No content version here: the record identity is the codec token (vyaml-utf8-lf), so a payload change
+    /// must switch the token and older records are rejected wholesale instead of migrated.
     /// </summary>
     public sealed class DeviceSettingsSchema : ISettingsSchema<DeviceSettings>
     {
         public DeviceSettings CreateDefault()
         {
-            // DeviceSettings 的属性是私有 setter，默认值通过它的 Set* 接口组装。
+            // DeviceSettings exposes private setters, so defaults are assembled through its Set* methods.
             var settings = new DeviceSettings();
             settings.SetGraphics(new GraphicsSettingsData
             {
@@ -40,7 +40,7 @@ namespace GameJam.Service
             return settings;
         }
 
-        // DeviceSettings 是纯值类型，结构体拷贝本身就是一份隔离的候选值。
+        // DeviceSettings is a plain value type: a struct copy is already an isolated candidate.
         public DeviceSettings Clone(in DeviceSettings value) => value;
 
         public SettingsValidationResult Validate(in DeviceSettings value)

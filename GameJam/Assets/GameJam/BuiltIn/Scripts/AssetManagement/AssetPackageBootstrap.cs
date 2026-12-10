@@ -46,15 +46,15 @@ namespace GameJam.AOT
 
         private static AssetManagementOptions CreateModuleOptions()
         {
-            // 新版 AssetManagement 收敛了模块级选项:
-            // operationSystemMaxTimeSliceMs / bundleLoadingMaxConcurrency 等运行时参数不再外露,
-            // 缓存策略通过 AssetCacheTuning 配置,此处使用平台自动档。
+            // The newer AssetManagement collapsed module-level options: runtime knobs such as operationSystemMaxTimeSliceMs
+            // and bundleLoadingMaxConcurrency are no longer exposed, cache policy comes from AssetCacheTuning, and the
+            // platform default profile is used here.
             return new AssetManagementOptions(AssetCacheTuning.Automatic);
         }
 
         private static AssetPackageInitOptions CreatePackageInitOptions()
         {
-            // Addressables 包初始化不接受 providerOptions(传入非空会抛异常),使用默认值。
+            // The Addressables package throws on non-null providerOptions, so pass the defaults.
             return new AssetPackageInitOptions();
         }
 

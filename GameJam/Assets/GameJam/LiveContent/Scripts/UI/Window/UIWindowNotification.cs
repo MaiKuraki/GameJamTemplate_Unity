@@ -7,9 +7,7 @@ using GameJam.UI.Notification;
 namespace GameJam.UI
 {
     /// <summary>
-    /// Root window for the notification system.
-    /// Manages containers for all anchor points.
-    /// Handles cross-scene recreation gracefully.
+    /// Root window of the notification system: one container per anchor point, recreated with the scene.
     /// </summary>
     public class UIWindowNotification : UIWindow
     {
@@ -36,14 +34,13 @@ namespace GameJam.UI
 
         private void Start()
         {
-            // Process any pending notifications queued before window was available
             ProcessPendingNotifications();
         }
 
-        // 新版 UIWindow 基类不再声明 virtual Update,Unity 魔法方法直接定义即可。
+        // The UIWindow base no longer declares a virtual Update, so define the magic method here.
         protected void Update()
         {
-            // Continuously process pending notifications (handles cross-thread queuing)
+            // Runs every frame because notifications can be queued from other threads.
             ProcessPendingNotifications();
         }
 
@@ -58,7 +55,7 @@ namespace GameJam.UI
 
         private void RegisterPrefabs()
         {
-            // Just register prefabs - pool system manages its own lifecycle
+            // Cell lifetime belongs to the pool system; the window only registers prefabs.
             if (prefabLeft != null)
                 NotificationPoolSystem.RegisterPrefab(prefabLeft);
             if (prefabRight != null)
@@ -69,15 +66,11 @@ namespace GameJam.UI
 
         protected override void OnDestroy()
         {
-            // Clear active notifications in containers
             ClearAllNotifications();
 
             base.OnDestroy();
         }
 
-        /// <summary>
-        /// Gets the container for the specified anchor position.
-        /// </summary>
         public NotificationContainer GetContainer(NotificationAnchor anchor)
         {
             return anchor switch
@@ -91,9 +84,6 @@ namespace GameJam.UI
             };
         }
 
-        /// <summary>
-        /// Gets the appropriate prefab for the notification data.
-        /// </summary>
         public NotificationCellBase GetPrefab(in NotificationData data)
         {
             // Explicit type takes priority
@@ -108,7 +98,6 @@ namespace GameJam.UI
                 };
             }
 
-            // Auto-select based on anchor
             return data.Anchor switch
             {
                 NotificationAnchor.TopLeft or NotificationAnchor.BottomLeft => prefabLeft,
@@ -119,16 +108,19 @@ namespace GameJam.UI
         }
 
         /// <summary>
-        /// Shows a notification directly (called by NotificationService).
+        /// Shows a notification directly; NotificationService owns queueing and window selection.
         /// </summary>
         public void ShowNotification(in NotificationData data)
         {
             var prefab = GetPrefab(data);
             if (prefab == null)
             {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-                Debug.LogWarning($"[UIWindowNotification] No prefab assigned for type {data.Type}");
-#endif
+                // DEVELOPMENT_BUILD is deprecated by UAC0009 in Unity 6.7 and never applied to the editor; the runtime
+                // check covers editor and development builds without allocating in release players.
+                if (Debug.isDebugBuild)
+                {
+                    Debug.LogWarning($"[UIWindowNotification] No prefab assigned for type {data.Type}");
+                }
                 return;
             }
 
@@ -139,9 +131,6 @@ namespace GameJam.UI
             }
         }
 
-        /// <summary>
-        /// Clears all notifications in all containers.
-        /// </summary>
         public void ClearAllNotifications()
         {
             containerTopLeft?.ClearAll();

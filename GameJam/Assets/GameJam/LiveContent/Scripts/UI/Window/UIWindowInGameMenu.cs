@@ -73,7 +73,7 @@ namespace GameJam.UI
 
         private void OnDisable()
         {
-            // 窗口被直接销毁时 OnClosed 不会执行，这里兜底，避免 timeScale 停在 0。
+            // OnClosed does not run when the window is destroyed directly; this fallback keeps timeScale off 0.
             ReleasePause();
         }
 
@@ -119,7 +119,7 @@ namespace GameJam.UI
             SetWindowInputContext(cachedInputPlayer, uiTitleContext);
         }
 
-        // 上层窗口（确认框等）打开时，暂停菜单不再响应导航与取消。
+        // While an overlay window (confirmation, etc.) is open the pause menu stops taking navigation and cancel.
         private void OnNavigatorMove(Vector2 direction)
         {
             if (!IsInputTop) return;

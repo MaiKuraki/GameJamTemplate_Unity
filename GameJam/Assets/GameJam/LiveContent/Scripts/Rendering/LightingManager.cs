@@ -7,13 +7,6 @@ using UnityEngine.SceneManagement;
 using UnityEditor;
 #endif
 
-// URP Support: The code automatically detects URP by checking if the URP assembly is available.
-// For best performance, add URP package references to your Assembly Definition File (asmdef):
-// - Unity.RenderPipelines.Universal.Runtime
-// - Unity.RenderPipelines.Core.Runtime
-// Then define URP_AVAILABLE in Project Settings > Player > Scripting Define Symbols
-// If URP_AVAILABLE is defined, direct type access is used (best performance).
-// Otherwise, runtime type checking is used (slightly slower but still efficient).
 
 #if URP_AVAILABLE
 using UnityEngine.Rendering.Universal;
@@ -22,14 +15,8 @@ using UnityEngine.Rendering.Universal;
 namespace GameJam.Gameplay
 {
     /// <summary>
-    /// Scene-scoped singleton manager for managing lighting settings in multi-scene setups.
-    /// Ensures lighting configuration from the Lighting scene is applied correctly without requiring ActiveScene changes.
-    /// Supports both Built-in and URP rendering pipelines.
-    /// 
-    /// - Skybox: Works in both Built-in and URP (RenderSettings.skybox is global)
-    /// - Main Sun: Works in both Built-in and URP (RenderSettings.sun is global)
-    /// - Ambient Light: Works in both Built-in and URP (RenderSettings.ambient* is global)
-    /// - Fog: In URP, if useURPFog=true, uses Volume Fog (recommended). If false, uses RenderSettings.fog (may have limited effect in URP).
+    /// Scene-scoped singleton that applies lighting from a lighting scene without switching the active scene.
+    /// Skybox, sun and ambient are global in both pipelines; fog goes through the URP Volume when useURPFog is set.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class LightingManager : MonoBehaviour
@@ -203,17 +190,11 @@ namespace GameJam.Gameplay
             }
         }
 
-        /// <summary>
-        /// Marks the manager as dirty, forcing a refresh on next update cycle.
-        /// </summary>
         public void MarkDirty()
         {
             _isDirty = true;
         }
 
-        /// <summary>
-        /// Applies all lighting settings immediately.
-        /// </summary>
         public void ApplyLightingSettings()
         {
             if (!isActiveAndEnabled)
@@ -337,9 +318,6 @@ namespace GameJam.Gameplay
             }
         }
 
-        /// <summary>
-        /// Sets the skybox material and applies changes.
-        /// </summary>
         public void SetSkybox(Material material)
         {
             if (skyboxMaterial == material)
@@ -351,9 +329,6 @@ namespace GameJam.Gameplay
             UpdateGlobalIllumination();
         }
 
-        /// <summary>
-        /// Sets the main sun light and applies changes.
-        /// </summary>
         public void SetSun(Light sun)
         {
             if (mainSun == sun)
@@ -364,9 +339,6 @@ namespace GameJam.Gameplay
             ApplySun();
         }
 
-        /// <summary>
-        /// Sets fog parameters and applies changes.
-        /// </summary>
         public void SetFog(bool enabled, Color color, FogMode mode, float density, float start = 0f, float end = 300f)
         {
             bool changed = false;
@@ -415,9 +387,6 @@ namespace GameJam.Gameplay
             }
         }
 
-        /// <summary>
-        /// Sets ambient light parameters and applies changes.
-        /// </summary>
         public void SetAmbientLight(AmbientMode mode, Color skyColor, Color equatorColor, Color groundColor, float intensity)
         {
             bool changed = false;
@@ -459,9 +428,6 @@ namespace GameJam.Gameplay
             }
         }
 
-        /// <summary>
-        /// Enables or disables automatic GI updates when settings change.
-        /// </summary>
         public void SetUpdateGIOnChange(bool enabled)
         {
             updateGIOnChange = enabled;
@@ -495,9 +461,6 @@ namespace GameJam.Gameplay
         }
 #endif
 
-        /// <summary>
-        /// Sets the Volume component to use for URP settings.
-        /// </summary>
 #if URP_AVAILABLE
         public void SetVolume(Volume vol)
 #else
@@ -514,9 +477,6 @@ namespace GameJam.Gameplay
             }
         }
 
-        /// <summary>
-        /// Sets the VolumeProfile to use for URP settings.
-        /// </summary>
 #if URP_AVAILABLE
         public void SetVolumeProfile(VolumeProfile profile)
 #else
@@ -533,9 +493,6 @@ namespace GameJam.Gameplay
             }
         }
 
-        /// <summary>
-        /// Sets URP fog parameters and applies changes.
-        /// </summary>
         public void SetURPFog(bool enabled, Color color, FogMode mode, float density, float start = 0f, float end = 300f, float height = 0f, float heightFalloff = 0.2f)
         {
             bool changed = false;
@@ -596,17 +553,11 @@ namespace GameJam.Gameplay
             }
         }
 
-        /// <summary>
-        /// Returns true if URP is detected and available.
-        /// </summary>
         public bool IsURP()
         {
             return _isURP;
         }
 
-        /// <summary>
-        /// Returns true if the current render pipeline is URP.
-        /// </summary>
         public bool IsUsingURP()
         {
             return _isURP;

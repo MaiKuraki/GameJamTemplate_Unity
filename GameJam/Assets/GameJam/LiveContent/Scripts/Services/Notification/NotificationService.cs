@@ -11,9 +11,7 @@ using GameJam.HotUpdate;
 namespace GameJam.Service
 {
     /// <summary>
-    /// Global notification service for showing notifications.
-    /// Supports multiple notification windows (Gameplay, OverlayMenu, etc.)
-    /// Automatically selects the best available window based on priority.
+    /// Routes notifications to the highest-priority notification window that is currently available.
     /// </summary>
     public sealed class NotificationService : IDisposable
     {
@@ -30,10 +28,6 @@ namespace GameJam.Service
             UIWindowName.NotificationGameplay      // Lower priority (gameplay)
         };
 
-        /// <summary>
-        /// If true, clears pending notifications when scene changes.
-        /// Default is true to prevent stale notifications.
-        /// </summary>
         public bool ClearPendingOnSceneChange { get; set; } = true;
 
         public NotificationService()
@@ -50,10 +44,6 @@ namespace GameJam.Service
             }
         }
 
-        /// <summary>
-        /// Gets the first available notification window based on priority.
-        /// Returns null if no window is available.
-        /// </summary>
         private UIWindowNotification GetWindow()
         {
             if (_uiService == null) return null;
@@ -67,9 +57,6 @@ namespace GameJam.Service
             return null;
         }
 
-        /// <summary>
-        /// Gets a specific notification window by name.
-        /// </summary>
         private UIWindowNotification GetWindow(string windowName)
         {
             if (_uiService == null || string.IsNullOrEmpty(windowName)) return null;
@@ -84,8 +71,7 @@ namespace GameJam.Service
         }
 
         /// <summary>
-        /// Shows a notification. Thread-safe.
-        /// Automatically selects the best available window.
+        /// Thread-safe; routes to the highest-priority available window.
         /// </summary>
         public void Show(in NotificationData data)
         {
@@ -110,8 +96,7 @@ namespace GameJam.Service
         }
 
         /// <summary>
-        /// Shows a notification on a specific window.
-        /// Falls back to any available window if specified window is not found.
+        /// Falls back to the priority window when the requested one is unavailable.
         /// </summary>
         public void ShowOn(string windowName, in NotificationData data)
         {
@@ -135,25 +120,16 @@ namespace GameJam.Service
             }
         }
 
-        /// <summary>
-        /// Shows a notification on the Gameplay window.
-        /// </summary>
         public void ShowOnGameplay(string message, NotificationAnchor anchor = NotificationAnchor.TopLeft, float duration = 3f)
         {
             ShowOn(UIWindowName.NotificationGameplay, new NotificationData(message, anchor, duration));
         }
 
-        /// <summary>
-        /// Shows a notification on the OverlayMenu window.
-        /// </summary>
         public void ShowOnOverlayMenu(string message, NotificationAnchor anchor = NotificationAnchor.TopLeft, float duration = 3f)
         {
             ShowOn(UIWindowName.NotificationOverlayMenu, new NotificationData(message, anchor, duration));
         }
 
-        /// <summary>
-        /// Convenience overload for simple text notifications.
-        /// </summary>
         public void Show(
             string message,
             NotificationAnchor anchor = NotificationAnchor.TopLeft,
@@ -162,9 +138,6 @@ namespace GameJam.Service
             Show(new NotificationData(message, anchor, duration));
         }
 
-        /// <summary>
-        /// Shows a notification with icon.
-        /// </summary>
         public void Show(
             string message,
             Sprite icon,
@@ -175,8 +148,7 @@ namespace GameJam.Service
         }
 
         /// <summary>
-        /// Processes pending notifications from queue.
-        /// Called automatically by UIWindowNotification.Update().
+        /// Feeds queued notifications into the UI window; driven by UIWindowNotification.Update().
         /// </summary>
         public void ProcessPending(int maxCount = int.MaxValue)
         {
@@ -198,27 +170,15 @@ namespace GameJam.Service
             }
         }
 
-        /// <summary>
-        /// Returns true if there are pending notifications.
-        /// </summary>
         public bool HasPendingNotifications => !_pendingNotifications.IsEmpty;
 
-        /// <summary>
-        /// Gets the count of pending notifications.
-        /// </summary>
         public int PendingCount => _pendingNotifications.Count;
 
-        /// <summary>
-        /// Clears all pending notifications without showing them.
-        /// </summary>
         public void ClearPending()
         {
             _pendingNotifications.Clear();
         }
 
-        /// <summary>
-        /// Clears all active notifications in all available windows.
-        /// </summary>
         public void ClearAll()
         {
             _pendingNotifications.Clear();
@@ -232,14 +192,8 @@ namespace GameJam.Service
             }
         }
 
-        /// <summary>
-        /// Returns true if any notification window is currently available.
-        /// </summary>
         public bool IsWindowAvailable => GetWindow() != null;
 
-        /// <summary>
-        /// Returns true if the specified notification window is available.
-        /// </summary>
         public bool IsSpecificWindowAvailable(string windowName) => GetWindow(windowName) != null;
 
         public void Dispose()

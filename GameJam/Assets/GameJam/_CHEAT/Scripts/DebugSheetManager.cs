@@ -203,6 +203,17 @@ namespace GameJam.Cheat.Runtime
             return UnityEngine.Object.FindAnyObjectByType<DebugLogManager>();
         }
 
+        // 6000.7 deprecated the FindObjectsSortMode overloads in favour of unordered lookups; earlier
+        // editors only expose the sorted form.
+        private static UnityEngine.Object[] FindOptionalObjects(Type type)
+        {
+#if UNITY_6000_7_OR_NEWER
+            return UnityEngine.Object.FindObjectsByType(type);
+#else
+            return UnityEngine.Object.FindObjectsByType(type, FindObjectsSortMode.None);
+#endif
+        }
+
         /// <summary>
         /// FPSCounter is an optional diagnostic component, resolved by reflection so a build without
         /// CycloneGames.Utility simply loses the toggle instead of logging errors.
@@ -213,7 +224,7 @@ namespace GameJam.Cheat.Runtime
                            ?? Type.GetType("CycloneGames.Utility.Runtime.FPSCounter, Assembly-CSharp");
             if (fpsType == null) return;
 
-            UnityEngine.Object[] counters = UnityEngine.Object.FindObjectsByType(fpsType, FindObjectsSortMode.None);
+            UnityEngine.Object[] counters = FindOptionalObjects(fpsType);
             if (counters.Length == 0) return;
 
             try

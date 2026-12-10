@@ -36,7 +36,6 @@ namespace GameJam.Input
             return await EnsureLocationAsync(LocationOf(key), cancellationToken);
         }
 
-        /// <summary>Loads one location and caches it. Await once per location before the first lookup.</summary>
         public async UniTask<bool> EnsureLocationAsync(string location, CancellationToken cancellationToken)
         {
             if (string.IsNullOrEmpty(location)) return false;
@@ -93,7 +92,6 @@ namespace GameJam.Input
             }
         }
 
-        /// <summary>Loads every icon set up front. Call once during startup, before any window opens.</summary>
         public async UniTask WarmupAsync(IReadOnlyList<InputDeviceIconSet> sets, CancellationToken cancellationToken)
         {
             if (sets == null) return;

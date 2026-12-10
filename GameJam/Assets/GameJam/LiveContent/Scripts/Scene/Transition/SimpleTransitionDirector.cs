@@ -79,7 +79,7 @@ namespace GameJam.Scene
 
                     if (!load.Success)
                     {
-                        // 降级：不带转场直接切换场景。
+                        // Fallback: switch scenes without a transition.
                         return;
                     }
 
@@ -88,7 +88,6 @@ namespace GameJam.Scene
                         throw new InvalidOperationException($"{DEBUG_FLAG} Can not find {nameof(SimpleTransitionDirectorBehaviour)} in the Scene: {load.Scene.name}.");
                     }
                     
-                    // Verify director is still valid after TryGetComponentInScene
                     if (!m_Director)
                     {
                         throw new InvalidOperationException($"{DEBUG_FLAG} Director became null immediately after TryGetComponentInScene");
@@ -102,7 +101,6 @@ namespace GameJam.Scene
                     m_Director.InitTransitionData(transitionDisplayData.EnterTransitionDuration, transitionDisplayData.ExitTransitionDuration);
                     m_SceneHandle = load.Handle;
                     
-                    // Verify director is still valid before starting transition
                     if (!m_Director)
                     {
                         throw new InvalidOperationException($"{DEBUG_FLAG} Director became null after InitTransitionData");
@@ -115,7 +113,6 @@ namespace GameJam.Scene
                     
                     await m_Director.StartTransition(cancellation);
                     
-                    // Verify director is still valid after StartTransition
                     if (!m_Director)
                     {
                         GameJamLog.Channel.Error($"{DEBUG_FLAG} Director became null after StartTransition completed");
@@ -127,16 +124,13 @@ namespace GameJam.Scene
                 }
                 catch (System.OperationCanceledException)
                 {
-                    // Cancellation is expected during scene transitions, but log it for debugging
                     GameJamLog.Channel.Warning($"{DEBUG_FLAG} Start() was canceled, m_Director is {(m_Director ? $"valid ({m_Director.gameObject?.name ?? "no name"})" : "null")}, m_SceneHandle is {(m_SceneHandle != null ? "set" : "null")}");
-                    // Don't clear m_Director if it was set - this allows End() to potentially complete any partially started transition
+                    // Keep a director that was already created: End() may still finish the partial transition.
                     throw;
                 }
                 catch (System.Exception ex)
                 {
                     GameJamLog.Channel.Error($"{DEBUG_FLAG} Start() failed with exception: {ex.Message}\n{ex.StackTrace}");
-                    // Only clear m_Director on unexpected errors that prevent proper initialization
-                    // If m_Director was set but StartTransition was interrupted, keep it for End()
                     if (m_SceneHandle == null)
                     {
                         // Scene handle was never set, so initialization failed early - clear m_Director
@@ -153,10 +147,9 @@ namespace GameJam.Scene
 
             public async UniTask End(CancellationToken cancellation = default)
             {
-                // Ensure transition animation completes before scene unload
-                // According to Navigathena lifecycle, End() is called in Phase 4 after OnInitialize,
-                // at which point the transition scene should still be active
-                // Use Unity's implicit null check (operator==) which correctly handles destroyed Unity objects
+                // Finish the transition before the scene unloads: Navigathena calls End() in phase 4, right after
+                // OnInitialize, while the transition scene is still active.
+                // Implicit operator== correctly treats destroyed Unity objects as null.
                 if (m_Director)
                 {
                     if (m_Director.gameObject == null)
@@ -177,16 +170,12 @@ namespace GameJam.Scene
                         }
                         catch (System.Exception ex)
                         {
-                            // Animation may fail if object is destroyed during execution
-                            // Log as error for debugging - this should not happen in normal flow
                             GameJamLog.Channel.Error($"{DEBUG_FLAG} EndTransition animation failed: {ex.Message}\n{ex.StackTrace}");
                         }
                     }
                 }
                 else
                 {
-                    // Director is null - this can happen if Start() was canceled before scene loading completed
-                    // or if Start() failed early. Log as warning for debugging purposes.
                     GameJamLog.Channel.Warning($"{DEBUG_FLAG} EndTransition skipped: m_Director is null (Start() may not have completed successfully)");
                 }
                 m_Director = null;
