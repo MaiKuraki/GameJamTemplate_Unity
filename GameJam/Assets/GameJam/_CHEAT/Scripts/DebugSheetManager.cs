@@ -229,28 +229,15 @@ namespace GameJam.Cheat.Runtime
 
             try
             {
-                // Current package: SetVisible(bool) / IsVisible property. Older builds: IsVisible field.
                 MethodInfo setter = fpsType.GetMethod(
                     "SetVisible", BindingFlags.Public | BindingFlags.Instance,
                     null, new[] { typeof(bool) }, null);
-                if (setter != null)
+                if (setter == null)
                 {
-                    foreach (UnityEngine.Object counter in counters) setter.Invoke(counter, new object[] { isVisible });
                     return;
                 }
 
-                PropertyInfo property = fpsType.GetProperty("IsVisible", BindingFlags.Public | BindingFlags.Instance);
-                if (property != null && property.CanWrite)
-                {
-                    foreach (UnityEngine.Object counter in counters) property.SetValue(counter, isVisible);
-                    return;
-                }
-
-                FieldInfo field = fpsType.GetField("IsVisible", BindingFlags.Public | BindingFlags.Instance);
-                if (field != null)
-                {
-                    foreach (UnityEngine.Object counter in counters) field.SetValue(counter, isVisible);
-                }
+                foreach (UnityEngine.Object counter in counters) setter.Invoke(counter, new object[] { isVisible });
             }
             catch (Exception)
             {
