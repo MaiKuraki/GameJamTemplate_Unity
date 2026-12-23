@@ -259,7 +259,7 @@
       "depth": 0,
       "source": "git",
       "dependencies": {},
-      "hash": "e5acc106ee196bc5a32fb14cdf2987b0f96d11e0"
+      "hash": "bb18bb4a2cf4ecd48514823b6a9b29a1574e9b72"
     },
     "com.ecasillas.missingrefsfinder": {
       "version": "https://github.com/edcasillas/unity-missing-references-finder.git",
@@ -374,7 +374,7 @@
       "url": "https://packages.unity.com"
     },
     "com.unity.ide.visualstudio": {
-      "version": "2.0.30",
+      "version": "2.0.31",
       "depth": 0,
       "source": "registry",
       "dependencies": {},
