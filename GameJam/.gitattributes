@@ -1,3 +1,28 @@
 # The DataTable receipt hashes generated files byte-for-byte.
 Assets/GameJam/LiveContent/Scripts/Generated/DataTable/** text eol=lf
+
+# GameJam text standard: LF in the index and working tree; UTF-8 without BOM via .editorconfig.
+*.yarn text eol=lf
+*.yarnproject text eol=lf
+*.inputactions text eol=lf
+*.csv text eol=lf
+*.uxml text eol=lf
+*.uss text eol=lf
+*.shadergraph text eol=lf
+*.shadersubgraph text eol=lf
+*.rsp text eol=lf
+*.go text eol=lf
+*.ini text eol=lf
+*.toml text eol=lf
+*.slnx text eol=lf
+*.nuspec text eol=lf
+*.targets text eol=lf
+*.config text eol=lf
+.gitkeep text eol=lf
+*._ text eol=lf
+.editorconfig text eol=lf
+.gitattributes text eol=lf
+.gitignore text eol=lf
+
+# Binary data tables must never be normalized as text.
 Assets/GameJam/LiveContent/DataTable/Binary/** -text

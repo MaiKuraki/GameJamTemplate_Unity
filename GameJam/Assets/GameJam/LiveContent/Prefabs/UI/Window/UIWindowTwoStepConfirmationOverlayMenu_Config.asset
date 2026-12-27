@@ -16,10 +16,11 @@ MonoBehaviour:
   source: 2
   windowPrefab: {fileID: 0}
   prefabAssetRef:
-    m_Location: Assets/GameJam/LiveContent/Prefabs/UI/Window/UIWindowTwoStepConfirmation.prefab
-    m_GUID: 66bf839ab2b8d6546a864931e8b6e019
+    location: Assets/GameJam/LiveContent/Prefabs/UI/Window/UIWindowTwoStepConfirmation.prefab
+    editorGuid: 66bf839ab2b8d6546a864931e8b6e019
   prefabLocation: 
   layer: {fileID: 11400000, guid: 99a4d6821af7555418edb87b4e213a98, type: 2}
   priority: 0
   isSceneBound: 0
   subCanvasPolicy: 0
+  cullWhenHidden: 0

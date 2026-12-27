@@ -11,6 +11,7 @@ using CycloneGames.UIFramework.Runtime.Integrations;
 using CycloneGames.Utility.Runtime;
 using Cysharp.Threading.Tasks;
 using GameJam.AOT;
+using GameJam.AssetManagement;
 using GameJam.Bootstrap;
 using GameJam.Core;
 using GameJam.Service;
@@ -39,9 +40,6 @@ namespace GameJam.HotUpdate
         DeviceSettingsService deviceSettingsService => Singleton<DeviceSettingsService>.Instance;
 
         private string _defaultConfigName = "input_config.yaml";
-
-        // UI camera bound to the main camera URP stack; guards against double binding.
-        private Camera uiCameraStackBoundCamera;
 
         // Gameplay clock driver and its host live outside the UI hierarchy so UI rebuilds cannot destroy them.
         private GameObject _gameplayClockHost;
@@ -180,44 +178,12 @@ namespace GameJam.HotUpdate
                 pkg,
                 new GameJamAssetPathBuilderFactory.GameJamUIAssetPathBuilder());
 
-            UIService = new UIService(uiRoot, assetProvider, new UIServiceOptions());
-
-            await BindUiCameraToMainCameraAsync(uiRoot);
-        }
-
-        // UIRoot persists for the session, so binding once is enough; a rebuilt main camera must re-bind.
-        private async UniTask BindUiCameraToMainCameraAsync(UIRoot uiRoot)
-        {
-            Camera uiCamera = uiRoot.UICamera;
-            if (uiCamera == null)
+            // Screen Space - Overlay UIRoot renders without a UICamera or URP camera stack entry.
+            // Asset load buckets/tags/owners come from UIRoot's UIAssetContextProvider, with these labels as fallback.
+            UIService = new UIService(uiRoot, assetProvider, new UIServiceOptions
             {
-                GameJamLog.Channel.Warning($"{DEBUG_FLAG} UIRoot has no UICamera; UI camera stack binding skipped.");
-                return;
-            }
-
-            MainCamera mainCamera = null;
-            for (int i = 0; i < 120 && mainCamera == null; i++)
-            {
-                mainCamera = MainCamera.Get();
-                if (mainCamera == null) await UniTask.Yield(PlayerLoopTiming.Update);
-            }
-
-            if (mainCamera == null)
-            {
-                GameJamLog.Channel.Error($"{DEBUG_FLAG} MainCamera unavailable after wait; UICamera was NOT added to the camera stack.");
-                return;
-            }
-
-            // Detach the previous reference when UIRoot is rebuilt so the stack never holds a destroyed camera.
-            if (uiCameraStackBoundCamera != null)
-            {
-                mainCamera.RemoveCameraFromStack(uiCameraStackBoundCamera);
-            }
-
-            // UI renders last: append to the overlay stack.
-            mainCamera.AddCameraToStack(uiCamera, mainCamera.CameraStackCount);
-            uiCameraStackBoundCamera = uiCamera;
-            GameJamLog.Channel.Info($"{DEBUG_FLAG} UICamera bound to main camera stack (index {mainCamera.CameraStackCount - 1}).");
+                DefaultAssetLoadContext = GameJamAssetRuntimeLabels.CreateDefaultUIAssetLoadContext(),
+            });
         }
 
         private async UniTask InitializeGameConfig()
@@ -307,6 +273,9 @@ namespace GameJam.HotUpdate
 
             Input?.Dispose();
             Input = null;
+
+            UIService?.Dispose();
+            UIService = null;
 
             World = null;
         }

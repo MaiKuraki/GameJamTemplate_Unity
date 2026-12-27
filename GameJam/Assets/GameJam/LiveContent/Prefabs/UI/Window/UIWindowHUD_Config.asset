@@ -16,10 +16,11 @@ MonoBehaviour:
   source: 2
   windowPrefab: {fileID: 0}
   prefabAssetRef:
-    m_Location: Assets/GameJam/LiveContent/Prefabs/UI/Window/UIWindowHUD.prefab
-    m_GUID: 59df5a00a5e4eb84eb4f33968c5db825
+    location: Assets/GameJam/LiveContent/Prefabs/UI/Window/UIWindowHUD.prefab
+    editorGuid: 59df5a00a5e4eb84eb4f33968c5db825
   prefabLocation: 
   layer: {fileID: 11400000, guid: ba5952d225fc36646a190ee3fda7c68a, type: 2}
   priority: 1
   isSceneBound: 0
   subCanvasPolicy: 0
+  cullWhenHidden: 0

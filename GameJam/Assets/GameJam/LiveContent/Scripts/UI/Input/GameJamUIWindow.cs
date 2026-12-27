@@ -7,7 +7,7 @@ namespace GameJam.UI
 {
     /// <summary>
     /// Window base that pushes an input context. The context follows the window lifecycle handled by
-    /// <see cref="OnOpened"/>, <see cref="OnClosing"/>, <see cref="SetVisible"/> and <see cref="OnDestroy"/>.
+    /// <see cref="OnOpened"/>, <see cref="OnClosing"/>, <see cref="OnVisibilityChanged"/> and <see cref="OnDestroy"/>.
     /// Toggle visibility through <see cref="SetVisible"/> and close through UIService.CloseAsync, never SetActive.
     /// </summary>
     public class GameJamUIWindow : UIWindow
@@ -56,17 +56,17 @@ namespace GameJam.UI
         /// <summary>Whether this is the topmost window in the input stack.</summary>
         protected bool IsInputTop => UIWindowInputFocus.IsTop(this);
 
-        public override void SetVisible(bool visible)
+        // Base SetVisible already wrote IsVisibilityRequested and the view state before calling this hook.
+        protected override void OnVisibilityChanged(bool visible)
         {
             if (!visible)
             {
                 DeactivateWindowInputContext();
                 UIWindowInputFocus.Remove(this);
+                return;
             }
 
-            base.SetVisible(visible);
-
-            if (visible && State == UIWindowState.Open)
+            if (State == UIWindowState.Open)
             {
                 UIWindowInputFocus.Push(this);
                 ActivateWindowInputContext();
@@ -76,8 +76,11 @@ namespace GameJam.UI
         protected override void OnOpened()
         {
             base.OnOpened();
-            UIWindowInputFocus.Push(this);
-            ActivateWindowInputContext();
+            if (IsVisibilityRequested)
+            {
+                UIWindowInputFocus.Push(this);
+                ActivateWindowInputContext();
+            }
 
             // Clear the UGUI selection: a clicked button stays selected and a later submit would fire it through
             // EventSystem, bypassing the input context entirely.
@@ -105,6 +108,7 @@ namespace GameJam.UI
         }
 
         private bool CanActivateWindowInputContext =>
+            IsVisibilityRequested &&
             _windowInputContextLease == null &&
             _windowInputPlayer != null &&
             _windowInputContext != null &&

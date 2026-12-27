@@ -1,0 +1,9 @@
+root = true
+
+[*]
+end_of_line = lf
+charset = utf-8
+
+# Unity YAML uses trailing spaces for empty scalars (for example `userData: `).
+[*.{unity,prefab,asset,meta,mat,anim,controller,overrideController}]
+trim_trailing_whitespace = false

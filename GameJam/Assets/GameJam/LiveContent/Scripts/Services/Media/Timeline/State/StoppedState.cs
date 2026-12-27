@@ -1,4 +1,4 @@
-﻿namespace GameJam.Service.Media
+namespace GameJam.Service.Media
 {
     public sealed class StoppedState : TimelineState
     {

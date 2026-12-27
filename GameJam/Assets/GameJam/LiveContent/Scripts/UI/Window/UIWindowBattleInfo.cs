@@ -5,7 +5,6 @@ using GameJam.Bootstrap;
 using GameJam.Services.Platform;
 using CycloneGames.Utility.Runtime;
 using UnityEngine;
-using GameJam.HotUpdate;
 
 namespace GameJam.UI
 {
@@ -27,8 +26,6 @@ namespace GameJam.UI
             public Vector3 Offset;
         }
 
-        private IUIService _uiService => Singleton<GameInstance>.Instance.UIService;
-
         private MonoFastPool<PooledBattleUnitWidget> _widgetPool;
 
         private BattleUnitTracker[] _activeUnits;
@@ -36,22 +33,18 @@ namespace GameJam.UI
 
         private Camera _mainCamera;
         private RectTransform _containerRect;
-        private Camera _uiCamera;
+        private Canvas _parentCanvas;
+        private Vector3 _widgetLocalScale = Vector3.one;
 
         protected override void Awake()
         {
             base.Awake();
 
             _mainCamera = MainCamera.Get()?.CameraInst;
-            _uiCamera = _uiService?.GetUICamera();
 
             if (_mainCamera == null)
             {
                 GameJamLog.Channel.Warning($"{DEBUG_FLAG} MainCamera not available.");
-            }
-            if (_uiCamera == null)
-            {
-                GameJamLog.Channel.Warning($"{DEBUG_FLAG} UICamera not available from UIService.");
             }
 
             if (_widgetPrefab == null || _widgetContainer == null)
@@ -61,6 +54,8 @@ namespace GameJam.UI
             }
 
             _containerRect = _widgetContainer.GetComponent<RectTransform>();
+            _parentCanvas = _containerRect.GetComponentInParent<Canvas>();
+            _widgetLocalScale = _widgetPrefab.transform.localScale;
 
             _activeUnits = new BattleUnitTracker[_initialCapacity];
             _activeCount = 0;
@@ -89,6 +84,8 @@ namespace GameJam.UI
             tracker.Target = targetMountPoint;
             tracker.Widget = widget;
             tracker.WidgetRect = widget.GetComponent<RectTransform>();
+            // MonoFastPool instantiates with worldPositionStays=true; restore prefab local scale so CanvasScaler applies.
+            tracker.WidgetRect.localScale = _widgetLocalScale;
             tracker.Offset = customOffset ?? _worldTermOffset;
 
             _activeCount++;
@@ -155,8 +152,12 @@ namespace GameJam.UI
 
         private void UpdateTrackerPosition(ref BattleUnitTracker tracker)
         {
-            Vector3 worldPos = tracker.Target.position + tracker.Offset;
+            if (_containerRect == null || tracker.WidgetRect == null || tracker.Target == null)
+            {
+                return;
+            }
 
+            Vector3 worldPos = tracker.Target.position + tracker.Offset;
             Vector3 screenPos = _mainCamera.WorldToScreenPoint(worldPos);
 
             if (screenPos.z < 0)
@@ -164,19 +165,27 @@ namespace GameJam.UI
                 if (tracker.Widget.gameObject.activeSelf) tracker.Widget.gameObject.SetActive(false);
                 return;
             }
-            else if (!tracker.Widget.gameObject.activeSelf)
+
+            // Overlay canvases convert screen pixels with a null event camera; camera-space canvases use worldCamera.
+            Camera eventCamera = _parentCanvas != null && _parentCanvas.renderMode != RenderMode.ScreenSpaceOverlay
+                ? _parentCanvas.worldCamera
+                : null;
+
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(
+                    _containerRect,
+                    screenPos,
+                    eventCamera,
+                    out Vector2 localPoint))
+            {
+                return;
+            }
+
+            if (!tracker.Widget.gameObject.activeSelf)
             {
                 tracker.Widget.gameObject.SetActive(true);
             }
 
-            RectTransformUtility.ScreenPointToLocalPointInRectangle(
-                _containerRect,
-                screenPos,
-                _uiCamera,
-                out Vector2 localPoint
-            );
-
-            tracker.WidgetRect.anchoredPosition = localPoint;
+            tracker.WidgetRect.localPosition = new Vector3(localPoint.x, localPoint.y, 0f);
         }
 
         private void ReturnWidgetToPool(PooledBattleUnitWidget widget)

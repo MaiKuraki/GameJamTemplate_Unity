@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using Build.Pipeline.Integrations.YooAsset3.Publication;
 using NUnit.Framework;

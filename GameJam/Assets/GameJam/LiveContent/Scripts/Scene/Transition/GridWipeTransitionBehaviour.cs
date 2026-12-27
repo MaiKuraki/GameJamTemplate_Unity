@@ -14,13 +14,12 @@ namespace GameJam.Scene
     public sealed class GridWipeTransitionBehaviour : MonoBehaviour
     {
         /// <summary>
-        /// Overlay ordering contract (UIFramework.prefab layer ranges are 1000-9000):
-        /// - Below Layer_System_9000, other transition scenes (10000) and the debug canvases
-        ///   (DebugSheetCanvas 10001, IngameDebugConsole 10002): system and debug UI stay on top.
-        /// - Above Layer_FullScreenMovieOverlay_8000 and every lower game layer.
-        /// NOTE: this Canvas is ScreenSpaceOverlay, so it still draws after all WorldSpace /
-        /// ScreenSpaceCamera layers. The numeric contract matches the framework's layer ordering;
-        /// final draw order is determined by renderMode, not by sortingOrder alone.
+        /// Overlay ordering contract with UIFramework.prefab (Screen Space - Overlay, sortingOrder 0):
+        /// - Above the game UI root Canvas (sortingOrder 0); layer order inside UIFramework follows
+        ///   UIRoot hierarchy order and window Priority rather than numeric sorting slots.
+        /// - Below other transition scenes (10000) and the debug canvases (DebugSheetCanvas 10001,
+        ///   IngameDebugConsole 10002). This Canvas is also ScreenSpaceOverlay, so it still draws
+        ///   after WorldSpace and ScreenSpaceCamera UI.
         /// </summary>
         public const int TransitionOverlayOrder = 8500;
 

@@ -16,10 +16,11 @@ MonoBehaviour:
   source: 2
   windowPrefab: {fileID: 0}
   prefabAssetRef:
-    m_Location: Assets/GameJam/LiveContent/Prefabs/UI/Window/UIWindowFullScreenMovie.prefab
-    m_GUID: 41a86fb8ef62332448a45df75444b72a
+    location: Assets/GameJam/LiveContent/Prefabs/UI/Window/UIWindowFullScreenMovie.prefab
+    editorGuid: 41a86fb8ef62332448a45df75444b72a
   prefabLocation: 
   layer: {fileID: 11400000, guid: e31afcd79e99bbe498f572a003ca7472, type: 2}
   priority: 0
   isSceneBound: 0
-  subCanvasPolicy: 2
+  subCanvasPolicy: 0
+  cullWhenHidden: 0
