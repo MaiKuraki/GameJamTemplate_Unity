@@ -190,6 +190,21 @@ namespace GameJam.Gameplay
             }
         }
 
+        /// <summary>
+        /// Restores lighting-neutral environment defaults after a lighting SubScene unloads. RenderSettings are global,
+        /// so a StreamingScene that applies skybox/fog/sun must reset them before the next scene or persistent scene renders.
+        /// </summary>
+        public static void ResetToDefaults()
+        {
+            RenderSettings.skybox = null;
+            RenderSettings.sun = null;
+            RenderSettings.fog = false;
+            RenderSettings.ambientMode = AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.2f, 0.2f, 0.2f, 1f);
+            RenderSettings.ambientIntensity = 1f;
+            DynamicGI.UpdateEnvironment();
+        }
+
         public void MarkDirty()
         {
             _isDirty = true;
@@ -563,7 +578,6 @@ namespace GameJam.Gameplay
             return _isURP;
         }
 
-#if UNITY_EDITOR
         private void LateUpdate()
         {
             if (_isDirty)
@@ -571,6 +585,5 @@ namespace GameJam.Gameplay
                 ApplyLightingSettings();
             }
         }
-#endif
     }
 }

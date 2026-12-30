@@ -19,8 +19,9 @@ namespace GameJam.UI
     public class UIWindowSettings : GameJamUIWindow
     {
         private const string DEBUG_FLAG = "[UIWindowSettings]";
-        IUIService uiService => Singleton<GameJam.HotUpdate.GameInstance>.Instance.UIService;
-        DeviceSettingsService deviceSettingsService => Singleton<DeviceSettingsService>.Instance;
+        private GameJam.Runtime.IGameContext Ctx => GameWindowContextResolver.Resolve(this);
+        IUIService uiService => Ctx != null ? Ctx.UIService : null;
+        DeviceSettingsService deviceSettingsService => Ctx != null ? Ctx.DeviceSettings : null;
 
 
         [SerializeField] Button button_Exit;
@@ -48,7 +49,7 @@ namespace GameJam.UI
 
         private ToggleGroup toggleGroup;
 
-        InputManager inputManager => Singleton<GameJam.HotUpdate.GameInstance>.Instance.Input;
+        InputManager inputManager => Ctx != null ? Ctx.Input : null;
         private IInputPlayer cachedInputPlayer;
         private InputContext uiTitleContext;
 
@@ -197,7 +198,7 @@ namespace GameJam.UI
 
         private void CloseWindow()
         {
-            uiService.CloseAsync(UIWindowName.Settings).Forget();
+            if (uiService != null) uiService.CloseAsync(UIWindowName.Settings).Forget();
         }
 
         private void OnCancel()

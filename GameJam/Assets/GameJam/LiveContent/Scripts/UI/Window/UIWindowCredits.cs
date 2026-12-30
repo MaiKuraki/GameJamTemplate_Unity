@@ -14,14 +14,14 @@ namespace GameJam.UI
     {
         private const string DEBUG_FLAG = "[UIWindowCredits]";
 
-        IUIService uiService => Singleton<GameJam.HotUpdate.GameInstance>.Instance.UIService;
+        IUIService uiService => GameWindowContextResolver.Resolve(this)?.UIService;
 
         [SerializeField] Button button_Exit;
 
         [SerializeField] Image img_BackIcon;
         [SerializeField] InputDeviceIconSet iconSet_Back;
 
-        InputManager inputManager => Singleton<GameJam.HotUpdate.GameInstance>.Instance.Input;
+        InputManager inputManager => GameWindowContextResolver.Resolve(this)?.Input;
         private IInputPlayer cachedInputPlayer;
         private InputContext uiTitleContext;
 
@@ -75,7 +75,8 @@ namespace GameJam.UI
 
         void Exit()
         {
-            uiService.CloseAsync(UIWindowName.Credits).Forget();
+            IUIService service = uiService;
+            if (service != null) service.CloseAsync(UIWindowName.Credits).Forget();
         }
     }
 }

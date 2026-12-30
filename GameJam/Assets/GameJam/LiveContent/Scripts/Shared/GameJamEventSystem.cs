@@ -1,47 +1,56 @@
+using System;
 using CycloneGames.InputSystem.Runtime;
-using CycloneGames.Utility.Runtime;
-using GameJam.HotUpdate;
+using GameJam.Runtime;
 using UnityEngine;
 
 namespace GameJam.Core
 {
+    /// <summary>
+    /// Persistent EventSystem companion. Blocks player input while the application window loses focus by holding
+    /// a BlockInputScope (disposed symmetrically on focus regain and OnDestroy, never by unbalanced UnblockInput calls).
+    /// </summary>
     public class GameJamEventSystem : MonoBehaviour
     {
         public static GameJamEventSystem Instance { get; private set; }
 
-        private bool _singleton = true;
-        void Awake()
-        {
-            if (_singleton)
-            {
-                if (Instance != null && Instance != this)
-                {
-                    Destroy(gameObject);
-                    return;
-                }
+        private IDisposable _focusBlockScope;
 
-                Instance = this;
-                DontDestroyOnLoad(gameObject);
+        private void Awake()
+        {
+            if (Instance != null && Instance != this)
+            {
+                Destroy(gameObject);
+                return;
             }
+
+            Instance = this;
+            // Lifecycle ownership of persistence belongs to SceneRootHost (persistent scene), not DontDestroyOnLoad.
         }
 
-        /// <summary>
-        /// Blocks/unblocks input when application loses/gains focus.
-        /// This prevents unintended input while the game window is in background.
-        /// </summary>
         private void OnApplicationFocus(bool hasFocus)
         {
-            var inputPlayer = Singleton<GameJam.HotUpdate.GameInstance>.Instance.Input?.GetInputPlayer(0);
-            if (inputPlayer == null) return;
-
             if (hasFocus)
             {
-                inputPlayer.UnblockInput();
+                ReleaseFocusBlock();
+                return;
             }
-            else
-            {
-                inputPlayer.BlockInput();
-            }
+
+            if (_focusBlockScope != null) return;
+            IInputPlayer inputPlayer = GameRuntimeBridge.Current?.Input?.GetInputPlayer(0);
+            if (inputPlayer != null)
+                _focusBlockScope = inputPlayer.BlockInputScope();
+        }
+
+        private void OnDestroy()
+        {
+            ReleaseFocusBlock();
+            if (Instance == this) Instance = null;
+        }
+
+        private void ReleaseFocusBlock()
+        {
+            _focusBlockScope?.Dispose();
+            _focusBlockScope = null;
         }
     }
 }

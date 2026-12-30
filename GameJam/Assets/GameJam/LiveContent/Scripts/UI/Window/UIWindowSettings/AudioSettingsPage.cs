@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using CycloneGames.InputSystem.Runtime;
 using GameJam.Services.Platform;
-using CycloneGames.Utility.Runtime;
 using GameJam.Service;
 using UnityEngine;
 using UnityEngine.UI;
@@ -12,7 +11,7 @@ namespace GameJam.UI
     {
         private const string DEBUG_FLAG = "[AudioSettingsPage]";
 
-        DeviceSettingsService deviceSettingsService => Singleton<DeviceSettingsService>.Instance;
+        DeviceSettingsService deviceSettingsService => GameWindowContextResolver.Resolve(this)?.DeviceSettings;
 
         [SerializeField] private MenuNavigatorVertical menuNavigator;
         [SerializeField] private Transform TF_FocusIndicator;
@@ -44,11 +43,13 @@ namespace GameJam.UI
 
         void InitializeSliderValues()
         {
+            if (deviceSettingsService == null || SLD_MasterVolume == null) return;
             SLD_MasterVolume.maxValue = SLIDER_TOTAL_VALUE;
             SLD_MusicVolume.maxValue = SLIDER_TOTAL_VALUE;
             SLD_SFXVolume.maxValue = SLIDER_TOTAL_VALUE;
             SLD_NPCVoiceVolume.maxValue = SLIDER_TOTAL_VALUE;
 
+            if (deviceSettingsService == null) return;
             SLD_MasterVolume.value = SLIDER_TOTAL_VALUE * Mathf.Clamp01(deviceSettingsService.Settings.Audio.MasterVolume);
             SLD_MusicVolume.value = SLIDER_TOTAL_VALUE * Mathf.Clamp01(deviceSettingsService.Settings.Audio.MusicVolume);
             SLD_SFXVolume.value = SLIDER_TOTAL_VALUE * Mathf.Clamp01(deviceSettingsService.Settings.Audio.SfxVolume);
@@ -73,6 +74,7 @@ namespace GameJam.UI
         #region Audio Settings Callbacks
         private void OnMasterVolumeChanged(float value)
         {
+            if (deviceSettingsService == null) return;
             float normalizedValue = value / SLIDER_TOTAL_VALUE;
             deviceSettingsService.UpdateSettings((ref DeviceSettings settings) =>
             {
@@ -85,6 +87,7 @@ namespace GameJam.UI
 
         private void OnMusicVolumeChanged(float value)
         {
+            if (deviceSettingsService == null) return;
             float normalizedValue = value / SLIDER_TOTAL_VALUE;
             deviceSettingsService.UpdateSettings((ref DeviceSettings settings) =>
             {
@@ -97,6 +100,7 @@ namespace GameJam.UI
 
         private void OnSFXVolumeChanged(float value)
         {
+            if (deviceSettingsService == null) return;
             float normalizedValue = value / SLIDER_TOTAL_VALUE;
             deviceSettingsService.UpdateSettings((ref DeviceSettings settings) =>
             {
@@ -109,6 +113,7 @@ namespace GameJam.UI
 
         private void OnNPCVoiceVolumeChanged(float value)
         {
+            if (deviceSettingsService == null) return;
             float normalizedValue = value / SLIDER_TOTAL_VALUE;
             deviceSettingsService.UpdateSettings((ref DeviceSettings settings) =>
             {

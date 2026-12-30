@@ -1,12 +1,9 @@
 using System;
 using System.Collections.Concurrent;
-using UnityEngine;
-using UnityEngine.SceneManagement;
-using CycloneGames.Utility.Runtime;
 using CycloneGames.UIFramework.Runtime;
+using UnityEngine;
 using GameJam.UI;
 using GameJam.UI.Notification;
-using GameJam.HotUpdate;
 
 namespace GameJam.Service
 {
@@ -19,7 +16,7 @@ namespace GameJam.Service
         private bool _disposed;
 
         private readonly int _mainThreadId;
-        private IUIService _uiService => Singleton<GameInstance>.Instance.UIService;
+        private readonly IUIService _uiService;
 
         // Window names in priority order (first available will be used)
         private static readonly string[] NOTIFICATION_WINDOW_NAMES =
@@ -30,18 +27,10 @@ namespace GameJam.Service
 
         public bool ClearPendingOnSceneChange { get; set; } = true;
 
-        public NotificationService()
+        public NotificationService(IUIService uiService)
         {
+            _uiService = uiService;
             _mainThreadId = System.Threading.Thread.CurrentThread.ManagedThreadId;
-            SceneManager.sceneUnloaded += OnSceneUnloaded;
-        }
-
-        private void OnSceneUnloaded(UnityEngine.SceneManagement.Scene scene)
-        {
-            if (ClearPendingOnSceneChange)
-            {
-                ClearPending();
-            }
         }
 
         private UIWindowNotification GetWindow()
@@ -200,8 +189,6 @@ namespace GameJam.Service
         {
             if (_disposed) return;
             _disposed = true;
-
-            SceneManager.sceneUnloaded -= OnSceneUnloaded;
             _pendingNotifications.Clear();
         }
     }

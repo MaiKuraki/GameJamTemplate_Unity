@@ -36,7 +36,7 @@ namespace GameJam.Services.Platform
                     return;
                 }
                 Instance = this;
-                DontDestroyOnLoad(gameObject);
+                // Lifetime is owned by GameFoundationHost: this root lives in the persistent scene via SceneRootHost.
             }
             _urpCameraData = CameraInst?.GetUniversalAdditionalCameraData();
         }

@@ -1,6 +1,5 @@
 using UnityEngine;
 using CycloneGames.UIFramework.Runtime;
-using CycloneGames.Utility.Runtime;
 using GameJam.Service;
 using GameJam.UI.Notification;
 
@@ -9,8 +8,14 @@ namespace GameJam.UI
     /// <summary>
     /// Root window of the notification system: one container per anchor point, recreated with the scene.
     /// </summary>
-    public class UIWindowNotification : UIWindow
+    public class UIWindowNotification : UIWindow, IGameWindowInitializer
     {
+        public GameJam.Runtime.IGameContext GameContext { get; private set; }
+
+        public void Initialize(GameJam.Runtime.IGameContext context, WindowOpenInfo openInfo)
+        {
+            GameContext = context;
+        }
         [Header("Containers")]
         [SerializeField] private NotificationContainer containerTopLeft;
         [SerializeField] private NotificationContainer containerTopRight;
@@ -46,7 +51,7 @@ namespace GameJam.UI
 
         private void ProcessPendingNotifications()
         {
-            var service = Singleton<NotificationService>.Instance;
+            var service = GameContext != null ? GameContext.Notifications : GameWindowContextResolver.Resolve(this)?.Notifications;
             if (service != null && service.HasPendingNotifications)
             {
                 service.ProcessPending(pendingNotificationsPerFrame);

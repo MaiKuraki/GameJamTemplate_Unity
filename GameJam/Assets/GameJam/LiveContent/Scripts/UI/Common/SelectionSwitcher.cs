@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using CycloneGames.Logging;
 using GameJam.Bootstrap;
-using CycloneGames.Utility.Runtime;
 using Cysharp.Threading.Tasks;
 using GameJam.Service;
 using R3;
@@ -27,7 +26,7 @@ namespace GameJam.UI
             }
         }
 
-        ILocalizationService localizationService => Singleton<LocalizationService>.Instance;
+        ILocalizationService localizationService => GameWindowContextResolver.Resolve(this)?.Localization;
 
         [SerializeField] private TMP_Text Text_DisplayValue;
         [SerializeField] private Button Btn_Previous;

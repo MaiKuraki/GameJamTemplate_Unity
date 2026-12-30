@@ -26,7 +26,7 @@ namespace GameJam.Service.Media
 
         public override void OnUpdate()
         {
-            if (Timeline.EnableAVSync)
+            if (Timeline.EnableAVSync && Timeline.UnityMusicPlayer != null)
             {
                 long audioPlaybackTimeMsec = Timeline.UnityMusicPlayer.GetPlaybackTimeMSec();
                 Timeline.SetPlaybackTimeMSec(audioPlaybackTimeMsec);

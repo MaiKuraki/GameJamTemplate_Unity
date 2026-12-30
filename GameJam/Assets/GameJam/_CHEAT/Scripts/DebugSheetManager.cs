@@ -43,11 +43,17 @@ namespace GameJam.Cheat.Runtime
 
         private void Start()
         {
+#if UNITY_EDITOR
+            AttachEditorLogBridge();
+#endif
             InitializeAsync().Forget();
         }
 
         private void OnDestroy()
         {
+#if UNITY_EDITOR
+            DetachEditorLogBridge();
+#endif
             GameCheat.Shutdown();
             if (Instance == this)
             {
@@ -118,6 +124,47 @@ namespace GameJam.Cheat.Runtime
                 Debug.LogError($"[DebugSheetManager] Initialization failed: {ex}");
             }
         }
+
+#if UNITY_EDITOR
+        private CycloneGames.Logging.Pipeline.LogPipeline _editorLogPipeline;
+        private CycloneGames.Logging.Pipeline.ILogSink _editorLogBridgeSink;
+
+        /// <summary>
+        /// In Editor, CycloneGames.Logging writes straight into Unity's internal Console (for double-click source
+        /// links) and bypasses Application.logMessageReceivedThreaded. Mirror those events into IngameDebugConsole
+        /// (and the DebugSheet In-Game Console page) via a public ILogSink without touching Unity Console twice.
+        /// Player builds already receive logs through Debug.LogFormat and do not register this bridge.
+        /// </summary>
+        private void AttachEditorLogBridge()
+        {
+            if (_editorLogBridgeSink != null) return;
+            if (!(CycloneGames.Logging.LogRuntime.Writer is CycloneGames.Logging.Pipeline.LogPipeline pipeline)) return;
+
+            var sink = new IngameDebugConsoleLogBridgeSink();
+            var result = pipeline.RegisterSink(sink, CycloneGames.Logging.Pipeline.LogSinkRegistrationMode.UniqueExactType);
+            if (result.PipelineOwnsSink)
+            {
+                _editorLogPipeline = pipeline;
+                _editorLogBridgeSink = sink;
+            }
+            else
+            {
+                sink.Dispose();
+            }
+        }
+
+        private void DetachEditorLogBridge()
+        {
+            if (_editorLogBridgeSink == null) return;
+            if (_editorLogPipeline != null)
+            {
+                try { _editorLogPipeline.RemoveSink(_editorLogBridgeSink); } catch { }
+                _editorLogPipeline = null;
+            }
+            _editorLogBridgeSink.Dispose();
+            _editorLogBridgeSink = null;
+        }
+#endif
 
         private async UniTask<bool> WaitForDebugSheetAsync()
         {

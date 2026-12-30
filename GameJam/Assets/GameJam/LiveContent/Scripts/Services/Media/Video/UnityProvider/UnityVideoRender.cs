@@ -29,10 +29,8 @@ namespace GameJam.Service.Media
             
             // Only update if changed to avoid UI rebuild
             if (!ReferenceEquals(_videoImage.texture, texture))
-            {
                 _videoImage.texture = texture;
-                if (texture != null) _videoImage.enabled = true;
-            }
+            _videoImage.enabled = texture != null;
         }
 
         public void SetColor(Color color)

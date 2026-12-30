@@ -1,18 +1,12 @@
 # GameJamTemplate_Unity
 
-English | [简体中文](README.SCH.md)
+[简体中文](README.SCH.md) | English
 
-This repository provides a gameplay-free framework for Game Jam and mid-size to large commercial projects. It composes the CycloneGames packages from [UnityStarter](https://github.com/MaiKuraki/UnityStarter) into a complete game flow.
+GameJamTemplate_Unity is a gameplay-free Unity foundation for Game Jams and commercial projects. It wires together the CycloneGames packages from [UnityStarter](https://github.com/MaiKuraki/UnityStarter) into a complete flow covering bootstrap, scene switching, asset loading, UI sessions, and local builds. It also serves as a reference project for how the CycloneGames packages fit together. Several of these packages are used in commercial games in mainland China.
 
-It is also a short usage guide for [UnityStarter](https://github.com/MaiKuraki/UnityStarter). The wiring here shows how the CycloneGames packages are used. Several of them are in production use in mid-size and large commercial games in mainland China.
+Supported Unity versions: ![Unity2022.3](https://img.shields.io/badge/2022.3%20LTS-black?logo=unity) ![Unity6000.0](https://img.shields.io/badge/6000.0%20LTS-black?logo=unity) ![Unity6000.3](https://img.shields.io/badge/6000.3%20LTS-black?logo=unity) ![Unity6000.7](https://img.shields.io/badge/6000.7%20LTS-black?logo=unity)
 
-| | |
-| --- | --- |
-| Unity | ![Unity2022.3](https://img.shields.io/badge/2022.3%20LTS-black?logo=unity), ![Unity6000.0](https://img.shields.io/badge/6000.0%20LTS-black?logo=unity), ![Unity6000.3](https://img.shields.io/badge/6000.3%20LTS-black?logo=unity), ![Unity6000.7](https://img.shields.io/badge/6000.7%20LTS-black?logo=unity) |
-| Entry scene | `Assets/GameJam/BuiltIn/Scenes/Scene_Launch.unity` |
-| License | MIT. See [§7](#7-license) |
-
-Paths beginning with `Assets/` are relative to the Unity project root `GameJam/`. `DataTable/` and `Tools/` live at the repository root.
+Paths starting with `Assets/` are relative to the Unity project folder `GameJam/`. `DataTable/` and `Tools/` sit at the repository root.
 
 ## Preview
 
@@ -20,86 +14,110 @@ Paths beginning with `Assets/` are relative to the Unity project root `GameJam/`
 
 ## Contents
 
-- [GameJamTemplate_Unity](#gamejamtemplate_unity)
-  - [Preview](#preview)
-  - [Contents](#contents)
-  - [1. Getting started](#1-getting-started)
-  - [2. Startup flow](#2-startup-flow)
-  - [3. UnityStarter capabilities](#3-unitystarter-capabilities)
-  - [4. Assemblies and hot updates](#4-assemblies-and-hot-updates)
-  - [5. Building](#5-building)
-  - [6. Key source files](#6-key-source-files)
-  - [7. License](#7-license)
+- [1. Requirements and Quick Start](#1-requirements-and-quick-start)
+- [2. Runtime Flow Overview](#2-runtime-flow-overview)
+- [3. Assemblies](#3-assemblies)
+- [4. Built-in Capabilities](#4-built-in-capabilities)
+- [5. Local Builds and Profiles](#5-local-builds-and-profiles)
+- [6. Common Development Tasks](#6-common-development-tasks)
+- [7. Documentation and Source Map](#7-documentation-and-source-map)
+- [8. License](#8-license)
 
-## 1. Getting started
+## 1. Requirements and Quick Start
 
-1. Open `GameJam/` with any supported LTS editor, open `Assets/GameJam/BuiltIn/Scenes/Scene_Launch.unity` and enter Play Mode. When switching between Unity LTS versions, verify that the Unity packages in `Packages/manifest.json` match the versions shipped with that editor.
-2. For local package checks during a short Game Jam cycle, prefer `Local_ReleasePreview.asset` with **Run Saved Recipe / Local Validation > Local Release Preview**. It runs the complete saved recipe, including Luban validation, Addressables content, and the Player. Use the `Development` build only when you specifically need `BuildOptions.Development`, debugger attachment, or profiler connection; it is not the default substitute for Release-style package checks.
+The project currently uses Unity `2022.3.62f3`. When switching between Unity 2022.3 LTS and Unity 6 LTS releases, check that the Unity packages in `Packages/manifest.json` match the versions shipped with that editor.
 
-## 2. Startup flow
+1. Add `GameJam/` as a project in Unity Hub and open it with the target editor version.
+2. Double-click `Assets/GameJam/BuiltIn/Scenes/Scene_Launch.unity` in the Project window.
+3. Press Play. The default startup sequence shows the Splash screen and then opens the Title screen.
 
-```mermaid
-flowchart LR
-    A["Scene_Launch (AOT)"] --> B["Scene_Initial<br/>GameBootstrap + GameInstance"]
-    B --> C["Scene_Splash"]
-    C --> D["Scene_Title"]
-    D --> E["Scene_Gameplay"]
-    E --> F["Cutscene + additive sub-scenes"]
-    E --> G["World startup + HUD"]
-    F --> H["Yarn dialogue"]
-    G --> H
+Startup parameters such as the entry scene, Splash duration, and transition durations live in `Assets/GameJam/BuiltIn/Config/GameBootstrapConfig.asset`. You can edit them in the Inspector without changing bootstrap code.
+
+To verify a full local build that includes Addressables bundles and a Player, select `Assets/GameJam/Editor/Build/Profiles/Local_ReleasePreview.asset` and click `Local Release Preview` under Local Validation in its Inspector. This runs Luban table validation, Addressables content build, and Player build, and allows uncommitted changes in the working tree.
+
+## 2. Runtime Flow Overview
+
+Runtime is split into three layers: AOT bootstrap, HotUpdate services, and scene-owned gameplay and UI. All scene switches are executed by `SceneFlow` from `CycloneGames.SceneManagement`, and the HotUpdate composition root `GameRuntime` exposes its services to scenes and windows through `IGameContext`.
+
+### Runtime Structure
+
+- Persistent scene `CycloneGames.PersistentScene`: an empty scene that stays loaded for the whole session. It hosts shared objects such as the main camera, EventSystem, UI root, gameplay clock host, and transition overlays, and is released only during shutdown.
+- Bootstrap component `GameBootstrap`: lives in `Scene_Launch` and initializes the asset package and `SceneFlow` infrastructure, creates the persistent scene, and starts the HotUpdate entry. `Scene_Launch` is unloaded once the first business scene is active.
+- Composition root `GameRuntime` (`IGameContext`): owns long-lived services such as time, input, settings, config tables, localization, the UI session, and media playback. It is created once at startup.
+- Streaming scenes and lifecycles: the active business scene (Title, Gameplay, etc.) has an `ISceneLifecycle` class that manages its setup and teardown. At most one streaming scene is active at a time.
+
+### Startup Sequence
+
+1. `GameBootstrap` initializes the Addressables module and the default asset package `DefaultPackage`.
+2. It creates the `RuntimeEmpty` persistent scene, binds `SceneRootHost`, and moves the `GameBootstrap` GameObject into it.
+3. It loads and instantiates the HotUpdate entry (`GameJamApplicationEntry` by default), initializes all `GameRuntime` services, creates foundation roots, the UI session, and transition overlays, and binds scene lifecycles.
+4. It switches to Splash (no transition cover by default). This is the first streaming scene; `Scene_Launch` is unloaded as soon as this switch succeeds.
+5. After Splash finishes (3 seconds by default), it switches to Title: the title window is opened under the transition cover, and the cover is lifted once the scene is ready.
+
+To skip Splash, either turn off `Enable Splash` in `GameBootstrapConfig` (goes to Title) or set `Initial Scene ID` (switches directly to that scene).
+
+### Scene Switching Rules
+
+Business code requests navigation through `IGameContext.Flow` (`IGameFlow`) instead of calling Unity scene APIs directly:
+
+```csharp
+// Enter Gameplay from a button or gameplay script
+bool entered = await context.Flow.StartGameAsync(cancellationToken: token);
+
+// Return to Title or switch to another scene ID
+await context.Flow.ReturnToTitleAsync(cancellationToken: token);
+await context.Flow.SwitchToAsync("level1", SceneTransitionStyle.GridWipe, token);
 ```
 
-`Scene_Launch` is the AOT entry scene. Navigathena provides scene management and game flow. This scene is separate from the hot-update design. Commercial projects often integrate company SDKs after startup, such as authentication, payment, analytics or publisher analytics SDKs. Those integrations are not necessarily hot-updatable and differ between companies, so complex flow design stays out of the launch scene.
+- Three transition styles are supported: `Simple` (fade), `GridWipe` (grid wipe), and `None` (no cover). By default the route's style is used, and passing a style argument overrides it for one call.
+- Lifecycle hooks have fixed timing. `OnInitializeSceneAsync` runs under the cover: load SubScenes and preloads, open the scene's main windows, and start the World here. `OnEnterSceneAsync` runs after the cover is lifted. `OnExitSceneAsync` runs before the scene unloads.
+- Never call `SwitchToAsync` inside an `ISceneLifecycle` callback. The flow is still committing at that point and rejects re-entry with `ConcurrentTransition`. Timed automatic navigation must be triggered from outside lifecycle callbacks.
+- Routes without a custom lifecycle use `DefaultSceneLifecycle`, which loads SubScenes and preloads and cleans them up automatically, so configuration-only scenes need no lifecycle class.
 
-`Scene_Initial` is the standard initialization scene and is entered once. `AssetResolver` is the bootstrapper. Its prefab is a pluggable service composition: modules such as `Cheat` and `Debug` can be removed from a release build by editing the prefab and deleting `_CHEAT`. `GameBootstrap.EnsureFoundationAsync` initializes and validates the foundation.
+### Asset and UI Ownership
 
-`SceneEntryPointGameplay` owns composition and teardown. It opens the cutscene, additively loads lighting and prototype sub-scenes, starts the `World`, opens windows, then hands the flow to dialogue.
+- Load scene-scoped assets through the lifecycle's `AssetScope`. Handles are released automatically when the scene exits.
+- Windows newly opened while a scene is active (through lifecycle `UIScope.OpenAsync` or external `GameContext.UI.OpenAsync`) join that scene's `UIScope` by default. On exit, the scope closes them with `Cascade` along with their child popups. Override `CloseOnSceneExit => false` to keep a cross-scene window out of scene scopes. Windows already open before the scene started are never adopted by a new scope, so lifecycles never declare window lists.
+- Windows read services from `GameContext` starting in `OnOpening`. Parent-child navigation, Back handling, and confirmation dialogs are managed by `GameUIService`, so window code does not call low-level scene APIs.
+- Transition overlays share `GameBootstrapConfig.transitionSortingOrder` (default `9000`). This places them above the business UI root (`0`) and below debug consoles (`10000`), keeping debug logs accessible during a stalled transition.
 
-## 3. UnityStarter capabilities
+## 3. Assemblies
 
-The full package list is in `Packages/manifest.json`. The table lists the capability areas exercised here.
+The project keeps a basic assembly split reserved for hot update: the AOT layer (`GameJam.AOT`, under `BuiltIn/Scripts/`) holds bootstrap, asset package setup, and scene flow infrastructure; the HotUpdate layer (`GameJam.HotUpdate`, under `LiveContent/Scripts/`) holds scene lifecycles, UI, services, and gameplay code. At startup, AOT instantiates the HotUpdate entry using the configured assembly and type names without referencing HotUpdate code itself.
 
-| Capability | Stack | Script |
+A typical Game Jam does not use hot update. Write code directly under `LiveContent/Scripts/` and leave the `hot-update` step disabled in build profiles. Debug panel code lives separately under `_CHEAT/Scripts/` (`GameJam.Cheat.Runtime`) so it stays out of the main gameplay assembly.
+
+## 4. Built-in Capabilities
+
+The table below lists each feature module, its technology stack, and a short description. See `GameJam/Packages/manifest.json` for the full dependency list.
+
+| Module | Technology Stack | Description |
 | --- | --- | --- |
-| Asset management | `CycloneGames.AssetManagement` (Addressables backend) | `AssetPackageBootstrap.cs`, `GameJamAssetRuntimeLabels.cs` |
-| Config tables | `CycloneGames.DataTable` (Luban backend) | `Services/Config/`, `DataTable/` |
-| Unreal-style gameplay flow | `CycloneGames.GameplayFramework` | `GameInstance.cs`, `Gameplay/` |
-| Localization | Unity Localization `1.5.14` | `Services/Localization/` |
-| Device detection and input prompts | `CycloneGames.InputSystem` (local single player; automatic keyboard, mouse and gamepad switching) | `Input/`, `UI/Input/` |
-| UI framework | `CycloneGames.UIFramework` (basic usage without MVP support) | `UI/Window/`, `UI/Common/` |
-| Localized dialogue | YarnSpinner | `UIWindowDialogue.cs`, `YarnSpinner/` |
-| Skippable cutscene video | Unity VideoPlayer | `UIWindowFullScreenMovie.cs`, `Services/Media/` |
-| HP bars and HUD | Project-local implementation | `AdvancedProgressBar.cs`, `UIWindowBattleInfo.cs` |
-| Settings, logging, debug, fonts | UnityStarter packages: `settings`, `persistence`, `logging`, `cheat`, `fontassets` | `Services/Settings/`, `_CHEAT/` |
+| Scene flow | `CycloneGames.SceneManagement` | Switches streaming scenes through the `SceneFlow` state machine, with AssetManagement handling scene leases. Code in `BuiltIn/Scripts/SceneFlow/` and `LiveContent/Scripts/Scene/`. |
+| Asset management | `CycloneGames.AssetManagement` (Addressables) | Loads assets, owns instantiate and asset handles, and manages cache cleanup. Code in `BuiltIn/Scripts/AssetManagement/`. |
+| Config tables | `CycloneGames.DataTable` (Luban) | Loads and queries configuration tables at runtime, with Luban data generation offline. See the [Config README](GameJam/Assets/GameJam/LiveContent/Scripts/Services/Config/README.md). |
+| Gameplay framework | `CycloneGames.GameplayFramework` | Provides World, Actor, PlayerController, and GameMode structures, connected in `GameplaySceneLifecycle` and `Gameplay/`. |
+| Input and prompt icons | `CycloneGames.InputSystem` | Local single-player input with automatic keyboard/mouse and gamepad prompt switching. Code in `Input/` and `UI/Input/`. |
+| UI framework | `CycloneGames.UIFramework` | Layer-based window system wrapped with `UINavigationService` and context injection in this project. Code in `LiveContent/Scripts/UI/`. |
+| Localization and dialogue | Unity Localization `1.5.14`, YarnSpinner | Localizes text and assets and runs Yarn-based dialogue (`UIWindowDialogue`). |
+| Video playback | Unity `VideoPlayer` | Plays the intro movie and skippable cutscenes, with Editor pause and resume support (`UIWindowFullScreenMovie`, `Services/Media/`). |
+| Time and platform settings | Project services and `CycloneGames.Settings` | Gameplay time scale and pause clock, persistent device settings, and graphics application. See the [Time README](GameJam/Assets/GameJam/LiveContent/Scripts/Services/Time/README.md) and [Platform README](GameJam/Assets/GameJam/LiveContent/Scripts/Services/Platform/README.md). |
+| Logging and fonts | `CycloneGames.Logging`, TextMeshPro / `fontassets` | Pipeline-based logging (bridged to in-game debug panels) and font asset management. |
+| Debug tools | IngameDebugConsole, UnityDebugSheet, FPSCounter, `CycloneGames.Cheat` | In-game console, debug sheet menu, and cheat commands. Assets live under `_CHEAT/` and are gated by `ENABLE_CHEAT` and Build Profiles. |
+| HUD helpers | Project-local components | Health bar `AdvancedProgressBar.cs` and battle info window `UIWindowBattleInfo.cs`. |
 
-## 4. Assemblies and hot updates
+## 5. Local Builds and Profiles
 
-| Assembly | Location | Job |
-| --- | --- | --- |
-| `GameJam.AOT` | `BuiltIn/Scripts/` | Asset package bootstrap and first scene push |
-| `GameJam.HotUpdate` | `LiveContent/Scripts/` | Services, UI, scenes, gameplay, generated config |
-| `GameJam.Cheat.Runtime` | `_CHEAT/Scripts/` | Debug panels; the active build profile controls inclusion in builds |
-| `Build.Pipeline.Editor` | `Assets/Build/Editor/BuildPipeline/` | Build graph, validation, result evidence |
+The project keeps two Build Profile assets in `Assets/GameJam/Editor/Build/Profiles/`:
 
-`BuiltIn` and `LiveContent` are already split for hot updates. `Assets/Build/Editor/BuildPipeline/Integrations/` contains optional adapters for HybridCLR, YooAsset and Obfuz. The `hot-update` step is off in the default GameJam profiles and can be enabled after a hot-update provider is configured.
+- `Release_Player.asset`: CI and release build configuration. Runs Luban data validation, Addressables content build, and Player build in order. Requires a clean source workspace.
+- `Local_ReleasePreview.asset`: Local preview build configuration. Runs the same full pipeline but allows uncommitted changes or non-version-controlled folders and uses a dedicated local preview version identity. Its output is for local testing only and is not a release baseline.
 
-## 5. Building
+Ways to run a build:
 
-Build profiles are stored below `Assets/GameJam/Editor/Build/Profiles/`:
-
-| Profile | Use |
-| --- | --- |
-| `Release_Player.asset` | Clean source; validate Luban data, build Addressables content, then build the Player |
-| `Development_Player.asset` | Same graph for local development; a dirty workspace is allowed for Development builds |
-| `Focused_Content.asset` | Validate Luban data and build Addressables content without a Player |
-| `Local_ReleasePreview.asset` | Interactive full-recipe build for a dirty or non-version-controlled workspace |
-
-For short Game Jam iteration, use `Local_ReleasePreview.asset` to test the complete Addressables-plus-Player flow. `Development_Player.asset` is intended for debugger, logging, and profiling work: Development builds enable `BuildOptions.Development`, `AllowDebugging`, and `ConnectWithProfiler`, so their behavior and output are not the Release packaging path.
-
-`Release_Player.asset` validates Luban data, builds Addressables content and then builds the Player. The build invokes the Luban pipeline's `check` step and rejects a hash mismatch. The `asset-content` step uses `Assets/GameJam/Editor/Build/BuildStep_Addressables.asset`; the DataTable step uses `Assets/GameJam/Editor/Build/BuildStep_DataTableValidation.asset`. The `player` step produces the Player.
-
-Run the selected profile from its Inspector or `Build/Pipeline/Run Selected Recipe`. A direct batch build uses:
+1. Local preview: Select `Local_ReleasePreview.asset` and click `Local Release Preview` under Local Validation in its Inspector.
+2. Menu for release build: Select `Release_Player.asset` and use `Build/Pipeline/Run Selected Recipe/Release`. Use `Build/Pipeline/Print Selected Profile` to inspect the current selection.
+3. CI or batch command line:
 
 ```powershell
 & "<UnityEditorPath>" `
@@ -110,30 +128,43 @@ Run the selected profile from its Inspector or `Build/Pipeline/Run Selected Reci
   -executeMethod Build.Pipeline.Editor.BuildEntryPoints.RunCommandLine `
   -pipelineProfile "Assets/GameJam/Editor/Build/Profiles/Release_Player.asset" `
   -pipelineScriptingBackend IL2CPP `
-  -logFile "<RepositoryPath>/artifacts/unity-editor.log"
+  -logFile "<RepositoryPath>/GameJam/Logs/unity-build.log"
 ```
 
-`RunCommandLine` exits Unity after the build. Do not add `-quit`. Batch builds require a clean source workspace regardless of the selected profile.
+`RunCommandLine` exits Unity when it finishes, so do not pass `-quit` on the command line. Batch builds require a clean, committed source workspace.
 
-For a direct local full build when version-controlled files are modified or version-control metadata is unavailable, select `Local_ReleasePreview.asset` and run **Run Saved Recipe / Local Validation > Local Release Preview**. The pipeline uses a separate local-preview version identity. The result is not distributable Release evidence and cannot be used as a release baseline.
+Both profiles execute their `recipeInvocations` in dependency order: `data-table-validation` (Luban `check` and hash check, configured by `BuildStep_DataTableValidation.asset`), `asset-content` (Addressables content build, configured by `BuildStep_Addressables.asset`), and `player` (builds the Player). Result manifests and logs are written to `GameJam/.buildpipeline/`. If a build fails, check the `failure` field in the newest JSON under `.buildpipeline/results/` for the failing step and exception stack trace.
 
-Local Release Preview executes every enabled invocation in the saved profile and expands their `Required` dependencies. Step membership is controlled by the profile, not by hardcoded step types. The current GameJam profile therefore runs DataTable validation, Addressables content, and the Player.
+For step toggles, `CheatBuildMode` (whether debug panels are enabled in player builds), CI integration, and workspace recovery, see the [Build Pipeline Manual](GameJam/Assets/Build/README.md). For the Luban table pipeline, see [DataTable README](DataTable/README.md).
 
-The source-cleanliness policy is the only difference for local workspace state. Local Release Preview accepts a dirty or non-version-controlled workspace. CI uses Batch Mode and still requires verified-clean source, so the same strict release gate remains in place.
+## 6. Common Development Tasks
 
-Built content is not committed. Full recipes, CI guidance and recovery are in [Assets/Build/README.md](GameJam/Assets/Build/README.md); the offline table pipeline is in [DataTable/README.md](DataTable/README.md).
+Step-by-step instructions and code examples are in the development tutorials section of the [architecture document](docs/architecture/architecture.md).
 
-## 6. Key source files
+- Add a scene: Put the `.unity` file in an Addressables-covered folder such as `LiveContent/Scenes/`, then add an entry to `Scene Routes` in `GameBootstrapConfig.asset` with a logical Scene ID. Routes without a custom lifecycle use `DefaultSceneLifecycle` automatically. For custom scene setup, subclass `StreamingSceneLifecycleBase` and register it with `IGameContext.RegisterSceneLifecycle`.
+- Add a UI window: Use the `UIWindowCreator` wizard from UIFramework (menu `Tools/CycloneGames/UI Framework/Window Creator`) instead of creating the script, prefab, and configuration asset by hand. Enter a `Name`, choose the `Script Folder`, `Prefab Folder`, and `Configuration Folder`, select a `Layer`, set `Prefab Source` to `AssetReference`, and leave `MVP Structure` off. Click the `Create` button. The tool writes the `.cs` script, builds the prefab from the template, creates `{Name}_Config.asset`, and binds the script onto the prefab automatically. Make sure the generated prefab is in an Addressables group. If the configuration asset was not placed in `Assets/GameJam/LiveContent/Prefabs/UI/Window/` with the name `{WindowID}_Config.asset` (where `WindowID` equals your `Name`), add an entry for it in `GameBootstrapConfig.uiWindowLocationOverrides` so `GameUIService` can locate it. To use `GameContext` directly in code, change the generated class base from `UIWindow` to `GameJamUIWindow` and write your initialization in `OnOpening`.
+- Toggle debug panels: In the Editor, panels are created when the `ENABLE_CHEAT` scripting symbol is present in `ProjectSettings` (enabled on Standalone by default). For player builds, select the Profile asset and change the `Cheat Build Mode` field in its Inspector: `Disabled` turns panels off (the default in `Release_Player.asset`) and `Enabled` turns panels on (the default in `Local_ReleasePreview.asset`). The `DevelopmentBuilds` option only enables panels when Unity's Development Build option is checked, which is normally not needed with these two profiles. Command-line flags `--cheat` or `--no-cheat` override the setting for a single build.
+- Read logs: Business code writes through `LogChannel` from `CycloneGames.Logging` (project facade `GameJamLog.Channel`). In the Editor, logs appear in the Unity Console with file and line links and in the in-game IngameDebugConsole / DebugSheet log pages.
 
-Follow one launch in source order.
+## 7. Documentation and Source Map
 
-1. `BuiltIn/Scripts/Scene/SceneEntryPointLaunch.cs`. The AOT responsibility in one method.
-2. `LiveContent/Scripts/Shared/GameBootstrap.cs`. Idempotent foundation startup.
-3. `LiveContent/Scripts/GameInstance.cs`. Service order, adapters, disposal.
-4. `LiveContent/Scripts/Scene/SceneEntryPointGameplay.cs`. Video, sub-scenes, World, windows and dialogue in one lifecycle.
-5. `LiveContent/Scripts/AssetManagement/GameJamAssetRuntimeLabels.cs`. Releasing assets by domain.
-6. `LiveContent/Scripts/Gameplay/`. The possession hook joining World to HUD.
+Reference documentation:
 
-## 7. License
+- [Runtime, Asset, Scene, and UI Architecture](docs/architecture/architecture.md): Lifecycle contracts, sequences, resource and UI rules, and development tutorials.
+- [Build Pipeline Manual](GameJam/Assets/Build/README.md) and [Luban Pipeline Guide](DataTable/README.md).
 
-Source code is MIT, Copyright (c) 2026 CycloneMagnum, see [LICENSE](LICENSE). The sample video is Big Buck Bunny by the Blender Foundation, CC BY 3.0, not covered by MIT; see `Assets/StreamingAssets/Videos/BigBuckBunny/CREDITS.md`. Kenney Input Prompts is CC0; see `Assets/GameJam/LiveContent/Art/Textures/kenney_input_prompts/License.txt`. Other packages resolved by the manifest include UniTask, R3, LitMotion, Navigathena, YarnSpinner, Luban, UIEffect, TextMeshPro, VYaml and VitalRouter.
+Key files in boot order:
+
+1. `BuiltIn/Scripts/Bootstrap/GameBootstrap.cs` and `BuiltIn/Config/GameBootstrapConfig.asset`: AOT bootstrap component and global configuration (scene routes with `SceneRef`, foundation entries with `AssetRef`, transition prefabs, startup options, memory reclaim policy).
+2. `BuiltIn/Scripts/AssetManagement/GameAssetPackageHost.cs` and `GameAssetScope.cs`: Asset module and package lifetime, plus scoped ownership of asset and instance handles.
+3. `BuiltIn/Scripts/SceneFlow/` and `BuiltIn/Scripts/Bridge/GameBridgeContracts.cs`: `SceneFlow` infrastructure composition, logical Scene ID mapping, lifecycle and presenter bridges, and cross-assembly contracts.
+4. `LiveContent/Scripts/Runtime/GameApplication.cs` and `GameRuntime.cs`: HotUpdate entry, launch stage pipeline, service initialization order, module extensions, and shutdown order.
+5. `LiveContent/Scripts/Scene/GameFlowService.cs` and `LiveContent/Scripts/Scene/Lifecycles/`: The `IGameFlow` navigation facade, active scene handling, failure recovery to Title, and built-in scene lifecycles.
+6. `LiveContent/Scripts/UI/Flow/GameUIService.cs` and `LiveContent/Scripts/UI/Input/GameJamUIWindow.cs`: UI session wrapper, scopes, window base class, Back navigation, and confirmation dialogs.
+7. `LiveContent/Scripts/Scene/Transition/GameSceneTransitionPresenter.cs`: Simple and GridWipe overlays and input locking.
+
+## 8. License
+
+Source code is licensed under the MIT License, Copyright (c) 2026 CycloneMagnum. See [LICENSE](LICENSE).
+
+The sample video Big Buck Bunny is by the Blender Foundation and is licensed under CC BY 3.0. It is not covered by MIT; see `Assets/StreamingAssets/Videos/BigBuckBunny/CREDITS.md`. Kenney Input Prompts is CC0; see `Assets/GameJam/LiveContent/Art/Textures/kenney_input_prompts/License.txt`. Other third-party packages resolved by `manifest.json` include UniTask, R3, LitMotion, YarnSpinner, Luban, UIEffect, TextMeshPro, VYaml, and VitalRouter, each under its own license.

@@ -47,11 +47,6 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: db40818ecd3430043a89ff34e5f81b28
-    m_Address: Assets/GameJam/LiveContent/Scenes/Transition/Scene_GridWipe.unity
-    m_ReadOnly: 0
-    m_SerializedLabels: []
-    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: e4b330b77a6f0534aa88f420e20a40f9
     m_Address: Assets/GameJam/LiveContent/Dialogue
     m_ReadOnly: 0

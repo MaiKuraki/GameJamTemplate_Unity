@@ -1,32 +1,68 @@
 using System;
+using System.Threading;
 using CycloneGames.InputSystem.Runtime;
 using CycloneGames.UIFramework.Runtime;
+using Cysharp.Threading.Tasks;
+using GameJam.Runtime;
 using UnityEngine.EventSystems;
 
 namespace GameJam.UI
 {
     /// <summary>
-    /// Window base that pushes an input context. The context follows the window lifecycle handled by
-    /// <see cref="OnOpened"/>, <see cref="OnClosing"/>, <see cref="OnVisibilityChanged"/> and <see cref="OnDestroy"/>.
-    /// Toggle visibility through <see cref="SetVisible"/> and close through UIService.CloseAsync, never SetActive.
+    /// Window base that receives IGameContext from GameWindowContextBinder and pushes an input context while open and
+    /// visible. Do all service-dependent initialization in OnOpening (Binder runs before OnOpening, after Awake).
+    /// Toggle visibility via SetVisible and close via CloseSelfAsync / IGameUIService, never GameObject.SetActive.
     /// </summary>
-    public class GameJamUIWindow : UIWindow
+    public class GameJamUIWindow : UIWindow, IGameWindowInitializer, IGameWindowPolicy
     {
         private IInputContextController _windowInputPlayer;
         private InputContext _windowInputContext;
         private IInputContextLease _windowInputContextLease;
 
         /// <summary>
-        /// All UI windows share one priority; ordering comes from the stack, which sits above gameplay contexts.
+        /// All UI windows share one base priority; ordering comes from stack order above gameplay contexts.
         /// static readonly rather than const so hot-update assemblies cannot inline the value.
         /// </summary>
         private static readonly int DefaultInputPriority = 10;
 
-        /// <summary>Input priority of this window; layered subclasses override it and must share it within a layer.</summary>
-        protected virtual int InputPriority => DefaultInputPriority;
+        public IGameContext GameContext { get; private set; }
+        public WindowOpenInfo OpenInfo { get; private set; }
 
-        /// <summary>Whether this window blocks the context below it. Defaults to blocking.</summary>
+        /// <summary>Default true: tracked by the active scene UIScope. Override to false for cross-scene overlays.</summary>
+        public virtual bool CloseOnSceneExit => true;
+
+        /// <summary>Default true: eligible for NavigateBackAsync. Override to false for passive HUD-style windows.</summary>
+        public virtual bool SupportsBack => true;
+
+        protected virtual int InputPriority => DefaultInputPriority;
         protected virtual bool BlocksLowerContexts => true;
+        protected bool IsInputTop => UIWindowInputFocus.IsTop(this);
+
+        public void Initialize(IGameContext context, WindowOpenInfo openInfo)
+        {
+            GameContext = context;
+            OpenInfo = openInfo;
+        }
+
+        /// <summary>
+        /// Called by IGameUIService.OpenAsync when an already-open window is reused instead of opened again.
+        /// Override to apply the new context argument. Default does nothing; OpenInfo keeps its open-time values.
+        /// </summary>
+        public virtual void OnReuseWithContext(object context)
+        {
+        }
+
+        protected UniTask<UIWindow> OpenChildAsync(string windowID, object context = null, CancellationToken cancellationToken = default)
+        {
+            if (GameContext == null) return UniTask.FromResult<UIWindow>(null);
+            return GameContext.UI.OpenAsync(windowID, context, WindowId, cancellationToken);
+        }
+
+        protected UniTask<bool> CloseSelfAsync(ChildClosePolicy childPolicy = ChildClosePolicy.Cascade, CancellationToken cancellationToken = default)
+        {
+            if (GameContext == null) return UniTask.FromResult(false);
+            return GameContext.UI.CloseAsync(WindowId, childPolicy, cancellationToken);
+        }
 
         protected InputContext CreateWindowContext(string actionMapName, string contextName)
         {
@@ -42,8 +78,7 @@ namespace GameJam.UI
             if (inputPlayer == null) throw new ArgumentNullException(nameof(inputPlayer));
             if (context == null) throw new ArgumentNullException(nameof(context));
 
-            if (!ReferenceEquals(_windowInputPlayer, inputPlayer) ||
-                !ReferenceEquals(_windowInputContext, context))
+            if (!ReferenceEquals(_windowInputPlayer, inputPlayer) || !ReferenceEquals(_windowInputContext, context))
             {
                 DeactivateWindowInputContext();
                 _windowInputPlayer = inputPlayer;
@@ -53,10 +88,6 @@ namespace GameJam.UI
             ActivateWindowInputContext();
         }
 
-        /// <summary>Whether this is the topmost window in the input stack.</summary>
-        protected bool IsInputTop => UIWindowInputFocus.IsTop(this);
-
-        // Base SetVisible already wrote IsVisibilityRequested and the view state before calling this hook.
         protected override void OnVisibilityChanged(bool visible)
         {
             if (!visible)
@@ -82,8 +113,7 @@ namespace GameJam.UI
                 ActivateWindowInputContext();
             }
 
-            // Clear the UGUI selection: a clicked button stays selected and a later submit would fire it through
-            // EventSystem, bypassing the input context entirely.
+            // Clear UGUI selection so a clicked button does not stay selected and double-submit through EventSystem.
             if (EventSystem.current != null)
             {
                 EventSystem.current.SetSelectedGameObject(null);
@@ -92,7 +122,7 @@ namespace GameJam.UI
 
         protected override void OnClosing()
         {
-            // Hand back the input as soon as closing starts, not after the fade or destroy.
+            // Hand back input as soon as closing starts, not after fade or destroy.
             DeactivateWindowInputContext();
             UIWindowInputFocus.Remove(this);
             base.OnClosing();
@@ -104,6 +134,7 @@ namespace GameJam.UI
             _windowInputPlayer = null;
             _windowInputContext = null;
             UIWindowInputFocus.Remove(this);
+            GameContext = null;
             base.OnDestroy();
         }
 
@@ -118,9 +149,7 @@ namespace GameJam.UI
         private void ActivateWindowInputContext()
         {
             if (!CanActivateWindowInputContext) return;
-
-            _windowInputContextLease =
-                _windowInputPlayer.AcquireContextLease(_windowInputContext, this);
+            _windowInputContextLease = _windowInputPlayer.AcquireContextLease(_windowInputContext, this);
         }
 
         private void DeactivateWindowInputContext()

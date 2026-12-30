@@ -1,0 +1,185 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b301732beb9012846957c68d582dfe2b, type: 3}
+  m_Name: GameBootstrapConfig
+  m_EditorClassIdentifier: 
+  splashSceneID: splash
+  titleSceneID: title
+  gameplaySceneID: gameplay
+  initialSceneID: 
+  enableSplash: 1
+  splashDurationSeconds: 3
+  splashSkippable: 1
+  sceneRoutes:
+  - sceneID: splash
+    scene:
+      m_Location: Assets/GameJam/LiveContent/Scenes/Scene_Splash.unity
+      m_GUID: 1bc7e20eea5c71d41b632c7269ef2de5
+    bucket: Scene.Splash
+    tag: 
+    owner: 
+    transitionStyle: 1
+    isSubScene: 0
+    isEnabled: 1
+    subSceneIDs: []
+    preloadLocations: []
+  - sceneID: title
+    scene:
+      m_Location: Assets/GameJam/LiveContent/Scenes/Scene_Title.unity
+      m_GUID: dff2d886df0d2b946993250a24acfe1a
+    bucket: Scene.Title
+    tag: 
+    owner: 
+    transitionStyle: 2
+    isSubScene: 0
+    isEnabled: 1
+    subSceneIDs: []
+    preloadLocations: []
+  - sceneID: gameplay
+    scene:
+      m_Location: Assets/GameJam/LiveContent/Scenes/Gameplay/Scene_Gameplay.unity
+      m_GUID: 11f913f4140b7c944af39500ade2185f
+    bucket: Scene.Gameplay
+    tag: 
+    owner: 
+    transitionStyle: 3
+    isSubScene: 0
+    isEnabled: 1
+    subSceneIDs:
+    - gameplay.proto
+    - gameplay.lighting
+    preloadLocations: []
+  - sceneID: gameplay.proto
+    scene:
+      m_Location: Assets/GameJam/_PROTO/Scenes/Scene_Gameplay_Proto.unity
+      m_GUID: 15655579e331bcd48b9a97df14acd32a
+    bucket: Scene.Gameplay.Proto
+    tag: 
+    owner: 
+    transitionStyle: 1
+    isSubScene: 1
+    isEnabled: 1
+    subSceneIDs: []
+    preloadLocations: []
+  - sceneID: gameplay.lighting
+    scene:
+      m_Location: Assets/GameJam/LiveContent/Scenes/Gameplay/Scene_Gameplay_Light.unity
+      m_GUID: 2e8fa63123ae8c84697253c71f610203
+    bucket: Scene.Gameplay.Lighting
+    tag: 
+    owner: 
+    transitionStyle: 1
+    isSubScene: 1
+    isEnabled: 1
+    subSceneIDs: []
+    preloadLocations: []
+  - sceneID: gameplay.terrain
+    scene:
+      m_Location: Assets/GameJam/LiveContent/Scenes/Gameplay/Scene_Gameplay_Terrain.unity
+      m_GUID: db038d481320c184c8f339a480939c4a
+    bucket: Scene.Gameplay.Terrain
+    tag: 
+    owner: 
+    transitionStyle: 1
+    isSubScene: 1
+    isEnabled: 1
+    subSceneIDs: []
+    preloadLocations: []
+  simpleTransitionPrefab:
+    m_Location: Assets/GameJam/LiveContent/Prefabs/Transition/Transition_Simple.prefab
+    m_GUID: 702c5ac6b63f8b64b81838b35c19ba9f
+  gridWipeTransitionPrefab:
+    m_Location: Assets/GameJam/LiveContent/Prefabs/UI/Shared/GridWipeTransition.prefab
+    m_GUID: b110a2a0f26f18c4eacfcbed4c9ebd8c
+  simpleEnterDuration: 0.25
+  simpleExitDuration: 0.25
+  gridWipeEnterDuration: 0.5
+  gridWipeExitDuration: 0.5
+  gridWipeLoadingDelay: 1
+  transitionSortingOrder: 9000
+  foundationEntries:
+  - entryID: eventsystem
+    prefab:
+      m_Location: Assets/GameJam/LiveContent/Prefabs/Shared/EventSystem.prefab
+      m_GUID: f4fa594c297eeea46beea516afb17f61
+    dependsOnIDs: 
+    isEnabled: 1
+    required: 1
+    requiresCheat: 0
+  - entryID: gamejam_cameramanager
+    prefab:
+      m_Location: Assets/GameJam/LiveContent/Prefabs/Shared/MainCamera.prefab
+      m_GUID: 12d617a28ee888d4e8c6b1f277a8132b
+    dependsOnIDs: 
+    isEnabled: 1
+    required: 1
+    requiresCheat: 0
+  - entryID: uiframework
+    prefab:
+      m_Location: Assets/GameJam/LiveContent/Prefabs/UI/UIFramework.prefab
+      m_GUID: c6425e35d63d8854fa513546ee5c91b7
+    dependsOnIDs: gamejam_cameramanager
+    isEnabled: 1
+    required: 1
+    requiresCheat: 0
+  - entryID: videoplayer
+    prefab:
+      m_Location: Assets/GameJam/LiveContent/Prefabs/Shared/VideoPlayer.prefab
+      m_GUID: 0b2ae0363ccbdfd4fa35c721dc723135
+    dependsOnIDs: 
+    isEnabled: 1
+    required: 1
+    requiresCheat: 0
+  - entryID: startupwarmup
+    prefab:
+      m_Location: Assets/GameJam/LiveContent/Prefabs/Shared/StartupWarmup.prefab
+      m_GUID: ee2b815b58adb2a4fa1db40646545ad5
+    dependsOnIDs: 
+    isEnabled: 1
+    required: 0
+    requiresCheat: 0
+  - entryID: fpscounter
+    prefab:
+      m_Location: Assets/GameJam/_CHEAT/Prefabs/FPSCounter.prefab
+      m_GUID: 9e893b6aa43fc664288ec0eb3740d0e4
+    dependsOnIDs: 
+    isEnabled: 1
+    required: 0
+    requiresCheat: 1
+  - entryID: ingamedebugconsole
+    prefab:
+      m_Location: Assets/GameJam/_CHEAT/Prefabs/IngameDebugConsole.prefab
+      m_GUID: 5eaf358806bed554e9c753144ef9cf9d
+    dependsOnIDs: eventsystem
+    isEnabled: 1
+    required: 0
+    requiresCheat: 1
+  - entryID: debugsheetcanvas
+    prefab:
+      m_Location: Assets/GameJam/_CHEAT/Prefabs/DebugSheetCanvas.prefab
+      m_GUID: 34761834ecb849b41890949acacf61c3
+    dependsOnIDs: eventsystem
+    isEnabled: 1
+    required: 0
+    requiresCheat: 1
+  - entryID: debugsheetmanager
+    prefab:
+      m_Location: Assets/GameJam/_CHEAT/Prefabs/DebugSheetManager.prefab
+      m_GUID: df7e532bebcb9604f8a57b8fad151837
+    dependsOnIDs: debugsheetcanvas,ingamedebugconsole
+    isEnabled: 1
+    required: 0
+    requiresCheat: 1
+  uiWindowLocationOverrides: []
+  hotUpdateAssemblyName: GameJam.HotUpdate
+  hotUpdateEntryTypeName: GameJam.HotUpdate.Entry.GameJamApplicationEntry
+  reclaimUnusedAssetsEveryTransitions: 8

@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8f9fef1a0893da140affbd87e5693a18, type: 3}
+  m_Name: SceneFlowEditorValidationProfile
+  m_EditorClassIdentifier: 
+  persistentScene: {fileID: 102900000, guid: 99c9720ab356a0642a771bea13969a05, type: 3}
+  streamingScenes:
+  - scene: {fileID: 102900000, guid: 1bc7e20eea5c71d41b632c7269ef2de5, type: 3}
+    loadMode: 1
+  - scene: {fileID: 102900000, guid: dff2d886df0d2b946993250a24acfe1a, type: 3}
+    loadMode: 1
+  - scene: {fileID: 102900000, guid: 11f913f4140b7c944af39500ade2185f, type: 3}
+    loadMode: 1

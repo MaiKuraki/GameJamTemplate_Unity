@@ -51,7 +51,7 @@
         "com.unity.nuget.newtonsoft-json": "3.0.2",
         "com.unity.test-framework": "1.1.31"
       },
-      "hash": "a2918e7255010d5dfa7ce0dfc149f4411635f228"
+      "hash": "885664f096d710e3f60d06e5592f0ce209904301"
     },
     "com.cyclone-games.asset-management": {
       "version": "https://github.com/MaiKuraki/UnityStarter.git?path=UnityStarter/Packages/CycloneGames.AssetManagement#6a8f8598d652842144c0f1196b7cae1c90e805a9",
@@ -291,13 +291,6 @@
       "source": "git",
       "dependencies": {},
       "hash": "01cb400b746ac30d92811b6462bc0caf56421288"
-    },
-    "com.mackysoft.navigathena": {
-      "version": "https://github.com/mackysoft/Navigathena.git?path=Assets/MackySoft/MackySoft.Navigathena#1.1.0",
-      "depth": 0,
-      "source": "git",
-      "dependencies": {},
-      "hash": "88ae7b30d224d888b89211eb493dc6014e83445d"
     },
     "com.unity.2d.sprite": {
       "version": "1.0.0",

@@ -62,6 +62,7 @@ namespace GameJam.Service.Media
             UnbindMediaPlayerEvents();
             UnityMusicPlayer = unityMusicPlayer;
             UnityVideoPlayer = unityVideoPlayer;
+            EnableAVSync = unityMusicPlayer != null;
             BindMediaPlayerEvents();
         }
 

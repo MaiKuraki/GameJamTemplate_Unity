@@ -17,8 +17,8 @@ namespace GameJam.Service.Media
         [SerializeField] private RenderTextureFormat textureFormat = RenderTextureFormat.ARGB32;
         [SerializeField] private int depthBuffer = 0;
         [SerializeField] private FilterMode filterMode = FilterMode.Bilinear;
-        [SerializeField] private VideoTimeUpdateMode timeUpdateMode = VideoTimeUpdateMode.DSPTime;
-        [SerializeField] private bool skipOnDrop = true;
+        [SerializeField] private VideoTimeUpdateMode timeUpdateMode = VideoTimeUpdateMode.UnscaledGameTime;
+        [SerializeField] private bool skipOnDrop = false;
         [SerializeField] private bool autoDownscaleOnLowEnd = true;
 
         [Header("Audio Settings")]
@@ -63,6 +63,10 @@ namespace GameJam.Service.Media
         private VideoPlayer.ErrorEventHandler _onErrorReceived;
         private UniTaskCompletionSource<bool> _prepareCompletionSource;
         private string _preparingUrl;
+        private bool _prepareSignaled;
+#if UNITY_EDITOR
+        private bool _pausedByEditorPause;
+#endif
 
         // State
         private Vector2Int _baseTextureResolution;
@@ -84,6 +88,10 @@ namespace GameJam.Service.Media
             CheckLowEndDevice();
             InitializePlayers();
             AdjustDelayForPlatform();
+
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.pauseStateChanged += OnEditorPauseStateChanged;
+#endif
         }
 
         private void CheckLowEndDevice()
@@ -254,7 +262,7 @@ namespace GameJam.Service.Media
                 if (player == null) break;
 
                 if (attempt > 0)
-                    await UniTask.Delay(prepareRetryDelayMs, DelayType.Realtime, cancellationToken: token);
+                    await DelayPauseAwareAsync(prepareRetryDelayMs, token);
 
                 var status = await TryPrepareAttemptAsync(player, url, loop, token);
 
@@ -286,6 +294,7 @@ namespace GameJam.Service.Media
         private async UniTask<PrepareAttemptStatus> TryPrepareAttemptAsync(VideoPlayer player, string url, bool loop, CancellationToken token)
         {
             _prepareCompletionSource = new UniTaskCompletionSource<bool>();
+            _prepareSignaled = false;
             _preparingUrl = url;
 
             try
@@ -293,7 +302,7 @@ namespace GameJam.Service.Media
                 if (player == null) return PrepareAttemptStatus.Cancelled;
 
                 if (preparePreDelayMs > 0)
-                    await UniTask.Delay(preparePreDelayMs, DelayType.Realtime, cancellationToken: token);
+                    await DelayPauseAwareAsync(preparePreDelayMs, token);
 
                 if (player == null) return PrepareAttemptStatus.Cancelled;
 
@@ -307,7 +316,7 @@ namespace GameJam.Service.Media
                 }
 
                 if (internalStopToPrepareDelayMs > 0)
-                    await UniTask.Delay(internalStopToPrepareDelayMs, DelayType.Realtime, cancellationToken: token);
+                    await DelayPauseAwareAsync(internalStopToPrepareDelayMs, token);
                 else
                     await UniTask.Yield(PlayerLoopTiming.Update, token);
 
@@ -323,10 +332,13 @@ namespace GameJam.Service.Media
 
                 player.Prepare();
 
-                bool result = await _prepareCompletionSource.Task.Timeout(TimeSpan.FromMilliseconds(prepareTimeoutMs));
+                if (!await WaitForPrepareSignalAsync(prepareTimeoutMs, token))
+                    throw new TimeoutException("Video prepare timed out (pause-aware timer).");
+
+                bool result = await _prepareCompletionSource.Task.AttachExternalCancellation(token);
                 if (result && preparePostDelayMs > 0)
                 {
-                    await UniTask.Delay(preparePostDelayMs, DelayType.Realtime, cancellationToken: token);
+                    await DelayPauseAwareAsync(preparePostDelayMs, token);
                 }
                 return result ? PrepareAttemptStatus.Success : PrepareAttemptStatus.Error;
             }
@@ -361,12 +373,16 @@ namespace GameJam.Service.Media
         private void OnPrepareCompletedHandler(VideoPlayer source)
         {
             if (source != null && source.url == _preparingUrl)
+            {
+                _prepareSignaled = true;
                 _prepareCompletionSource?.TrySetResult(true);
+            }
         }
 
         private void OnErrorReceivedHandler(VideoPlayer source, string msg)
         {
             GameJamLog.Channel.Error("[UnityVideoProvider] Video Error: " + msg);
+            _prepareSignaled = true;
             _prepareCompletionSource?.TrySetResult(false);
         }
 
@@ -404,6 +420,9 @@ namespace GameJam.Service.Media
 
         public void Stop()
         {
+#if UNITY_EDITOR
+            _pausedByEditorPause = false;
+#endif
             CancelCurrentMasterPreparation(true);
             CancelSeek();
             SafeStopPlayer(_currentVideoPlayer);
@@ -546,6 +565,9 @@ namespace GameJam.Service.Media
         private void SafeStopPlayer(VideoPlayer player)
         {
             if (player == null) return;
+#if UNITY_EDITOR
+            if (player == _currentVideoPlayer) _pausedByEditorPause = false;
+#endif
             try { player.Stop(); } catch { }
         }
 
@@ -587,13 +609,66 @@ namespace GameJam.Service.Media
             base.OnDestroy();
         }
 
+        public bool IsCurrentVideoPlaying => _currentVideoPlayer != null && _currentVideoPlayer.isPrepared && _currentVideoPlayer.isPlaying;
+
+        private static async UniTask DelayPauseAwareAsync(int milliseconds, CancellationToken token)
+        {
+            if (milliseconds <= 0) return;
+            float targetSeconds = milliseconds / 1000f;
+            float elapsed = 0f;
+            while (elapsed < targetSeconds)
+            {
+                token.ThrowIfCancellationRequested();
+                await UniTask.Yield(PlayerLoopTiming.Update, token);
+                if (!IsEditorPaused) elapsed += Mathf.Clamp(global::UnityEngine.Time.unscaledDeltaTime, 0f, 0.1f);
+            }
+        }
+
+        private async UniTask<bool> WaitForPrepareSignalAsync(int timeoutMilliseconds, CancellationToken token)
+        {
+            float timeoutSeconds = Mathf.Max(0.1f, timeoutMilliseconds / 1000f);
+            float elapsed = 0f;
+            while (!_prepareSignaled && elapsed < timeoutSeconds)
+            {
+                token.ThrowIfCancellationRequested();
+                await UniTask.Yield(PlayerLoopTiming.Update, token);
+                if (!IsEditorPaused) elapsed += Mathf.Clamp(global::UnityEngine.Time.unscaledDeltaTime, 0f, 0.1f);
+            }
+            return _prepareSignaled;
+        }
+
+        private static bool IsEditorPaused
+        {
+            get
+            {
+#if UNITY_EDITOR
+                return UnityEditor.EditorApplication.isPaused;
+#else
+                return false;
+#endif
+            }
+        }
+
 #if UNITY_EDITOR
         public void EditorRecreateAllManagedTextures()
         {
             if (Application.isPlaying) InitializePlayers();
         }
 
-        public bool IsCurrentVideoPlaying => _currentVideoPlayer != null && _currentVideoPlayer.isPrepared && _currentVideoPlayer.isPlaying;
+        private void OnEditorPauseStateChanged(UnityEditor.PauseState state)
+        {
+            if (state == UnityEditor.PauseState.Paused)
+            {
+                _pausedByEditorPause = _currentVideoPlayer != null && _currentVideoPlayer.isPlaying;
+                if (_pausedByEditorPause) SafePausePlayer(_currentVideoPlayer);
+            }
+            else if (state == UnityEditor.PauseState.Unpaused)
+            {
+                if (_pausedByEditorPause && _currentVideoPlayer != null && _currentVideoPlayer.isPrepared && !_currentVideoPlayer.isPlaying)
+                    _currentVideoPlayer.Play();
+                _pausedByEditorPause = false;
+            }
+        }
 #endif
     }
 }

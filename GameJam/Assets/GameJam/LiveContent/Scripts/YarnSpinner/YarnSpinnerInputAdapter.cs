@@ -48,7 +48,7 @@ namespace GameJam.UI
                 return;
             }
 
-            inputManager = Singleton<GameJam.HotUpdate.GameInstance>.Instance.Input;
+            inputManager = GameJam.Runtime.GameRuntimeBridge.TryGet(out var runtimeContext) ? runtimeContext.Input : null;
             if (inputManager == null)
             {
                 Debug.LogError($"{DEBUG_FLAG} InputManager not found!");

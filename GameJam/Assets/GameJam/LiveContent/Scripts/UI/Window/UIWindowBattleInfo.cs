@@ -8,9 +8,12 @@ using UnityEngine;
 
 namespace GameJam.UI
 {
-    public class UIWindowBattleInfo : UIWindow
+    public class UIWindowBattleInfo : UIWindow, IGameWindowPolicy
     {
         private const string DEBUG_FLAG = "[UIWindowBattleInfo]";
+
+        public bool CloseOnSceneExit => true;
+        public bool SupportsBack => false;
 
         [Header("Unit Widget Settings")]
         [SerializeField] private PooledBattleUnitWidget _widgetPrefab;

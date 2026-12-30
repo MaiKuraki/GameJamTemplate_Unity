@@ -8,11 +8,6 @@ namespace GameJam.AssetManagement
     {
         public static class Buckets
         {
-            public static class Foundation
-            {
-                public const string Resolver = "Foundation.Resolver";
-            }
-
             public static class UI
             {
                 public const string Config = "UI.Config";
@@ -29,21 +24,10 @@ namespace GameJam.AssetManagement
             {
                 public const string YarnProject = "Dialogue.YarnProject";
             }
-
-            public static class Scene
-            {
-                public const string Splash = "Scene.Splash";
-                public const string Title = "Scene.Title";
-                public const string Gameplay = "Scene.Gameplay";
-                public const string GameplayLighting = "Scene.Gameplay.Lighting";
-                public const string GameplayProto = "Scene.Gameplay.Proto";
-                public const string Transition = "Scene.Transition";
-            }
         }
 
         public static class Tags
         {
-            public const string FoundationPrefab = "Foundation.Prefab";
             public const string UIConfig = "UI.Config";
             public const string UIPrefab = "UI.Prefab";
             public const string GameConfigGlobal = "GameConfig.Global";
@@ -53,18 +37,9 @@ namespace GameJam.AssetManagement
 
         public static class Owners
         {
-            public const string AssetResolver = "AssetResolver";
             public const string UIService = "UIService";
             public const string GameConfigService = "GameConfigService";
             public const string UIWindowDialogue = "UIWindowDialogue";
-        }
-
-        public static AssetBucketScope CreateAssetResolverScope(IAssetPackage package)
-        {
-            return package.CreateBucketScope(
-                Buckets.Foundation.Resolver,
-                Tags.FoundationPrefab,
-                Owners.AssetResolver);
         }
 
         public static UIAssetLoadContext CreateDefaultUIAssetLoadContext()

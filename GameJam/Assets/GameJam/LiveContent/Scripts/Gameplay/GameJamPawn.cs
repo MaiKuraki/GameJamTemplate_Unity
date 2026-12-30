@@ -1,7 +1,6 @@
 using CycloneGames.GameplayFramework.Runtime;
 using CycloneGames.InputSystem.Runtime;
 using CycloneGames.UIFramework.Runtime;
-using CycloneGames.Utility.Runtime;
 using GameJam.UI;
 using UnityEngine;
 
@@ -9,8 +8,7 @@ namespace GameJam.Gameplay
 {
     public class GameJamPawn : Pawn
     {
-        IUIService uiService => Singleton<GameJam.HotUpdate.GameInstance>.Instance.UIService;
-        InputManager inputManager => Singleton<GameJam.HotUpdate.GameInstance>.Instance.Input;
+        IUIService uiService => GameJam.Runtime.GameRuntimeBridge.Current != null ? GameJam.Runtime.GameRuntimeBridge.Current.UIService : null;
         private IInputPlayer cachedInputPlayer;
         private InputContext uiTitleContext;
 
@@ -24,6 +22,8 @@ namespace GameJam.Gameplay
         protected override void NotifyControllerChanged(Controller oldController, Controller newController)
         {
             base.NotifyControllerChanged(oldController, newController);
+
+            if (uiService == null) return;
 
             if (newController != null)
             {

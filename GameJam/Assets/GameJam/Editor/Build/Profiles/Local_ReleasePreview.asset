@@ -14,6 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   launchScene: {fileID: 102900000, guid: 99c9720ab356a0642a771bea13969a05, type: 3}
   applicationVersion: 0.1.0
+  applicationDisplayVersion: 
   outputBasePath: Build
   companyName: CycloneGames
   productName: GameJam
@@ -49,6 +50,6 @@ MonoBehaviour:
     configuration: {fileID: 11400000, guid: 5a515ffa1080ac742a637acd6bc4ea6b, type: 2}
     incrementality: 0
     dependencies: []
-  cheatBuildMode: 0
+  cheatBuildMode: 2
   integrationQualificationPolicy: 0
   sourceCleanlinessPolicy: 2

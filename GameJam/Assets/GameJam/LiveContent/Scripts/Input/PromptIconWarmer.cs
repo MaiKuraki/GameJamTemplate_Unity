@@ -1,6 +1,5 @@
 using Cysharp.Threading.Tasks;
 using CycloneGames.InputSystem.Runtime;
-using CycloneGames.Utility.Runtime;
 using UnityEngine;
 
 namespace GameJam.Input
@@ -14,7 +13,7 @@ namespace GameJam.Input
 
         private async UniTaskVoid Start()
         {
-            GameJamPromptIconProvider provider = Singleton<GameJam.HotUpdate.GameInstance>.Instance.PromptIcons;
+            GameJamPromptIconProvider provider = GameJam.Runtime.GameRuntimeBridge.TryGet(out var context) ? context.PromptIcons : null;
             if (provider == null) return;
             await provider.WarmupAsync(iconSets, this.GetCancellationTokenOnDestroy());
         }

@@ -6,7 +6,9 @@
         "IngameDebugConsole.Runtime",
         "UnityDebugSheet",
         "UnityDebugSheet.Unity",
-        "UnityDebugSheet.IngameDebugConsole"
+        "UnityDebugSheet.IngameDebugConsole",
+        "CycloneGames.Logging.Core",
+        "CycloneGames.Logging.Pipeline"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

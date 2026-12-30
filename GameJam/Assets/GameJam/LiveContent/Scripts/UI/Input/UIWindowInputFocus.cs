@@ -65,5 +65,14 @@ namespace GameJam.UI
         {
             return window != null && ReferenceEquals(Top, window);
         }
+
+        /// <summary>
+        /// Clears the focus stack at UI session start and teardown. Driven by GameUIService instead of
+        /// RuntimeInitializeOnLoadMethod, which is not invoked on HybridCLR hot-update assemblies.
+        /// </summary>
+        internal static void Clear()
+        {
+            s_windows.Clear();
+        }
     }
 }

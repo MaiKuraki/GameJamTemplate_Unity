@@ -1,126 +1,110 @@
+using System;
 using System.Collections.Generic;
+using System.Threading;
 using Coffee.UIEffects;
-using CycloneGames.AssetManagement.Runtime;
-using CycloneGames.AssetManagement.Runtime.Integrations.Navigathena;
 using CycloneGames.InputSystem.Runtime;
-using CycloneGames.UIFramework.Runtime;
-using CycloneGames.Utility.Runtime;
-using GameJam.AOT;
-using GameJam.AssetManagement;
+using Cysharp.Threading.Tasks;
 using GameJam.Input.Generated;
-using GameJam.Scene;
-using MackySoft.Navigathena.SceneManagement;
 using R3;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using UnityEngine.UI;
-using GameJam.HotUpdate;
 
 namespace GameJam.UI
 {
     public class UIWindowGameOver : GameJamUIWindow
     {
-        private const string DEBUG_FLAG = "[UIWindowGameOver]";
-
-        IUIService uiService => Singleton<GameJam.HotUpdate.GameInstance>.Instance.UIService;
-
         [SerializeField] private MenuNavigatorVertical menuNavigator;
         [SerializeField] private Button button_ReturnToTitle;
 
-        IAssetModule assetModule => Singleton<AddressablesModule>.Instance;
-        InputManager inputManager => Singleton<GameJam.HotUpdate.GameInstance>.Instance.Input;
-        private IInputPlayer cachedInputPlayer;
-        private InputContext uiTitleContext;
+        private IInputPlayer _cachedInputPlayer;
+        private InputContext _uiContext;
+        private bool _viewInitialized;
+        private bool _transitionRequested;
 
-        protected override void Awake()
+        protected override void OnOpening()
         {
-            base.Awake();
-
-            cachedInputPlayer = inputManager.GetInputPlayer(0);
-
-            InitializeNavigableMenu();
-
-            BindInput();
-        }
-
-        private void OnEnable()
-        {
-            if (cachedInputPlayer != null)
+            base.OnOpening();
+            if (!_viewInitialized)
             {
+                _cachedInputPlayer = GameContext?.Input != null ? GameContext.Input.GetInputPlayer(0) : null;
                 InitializeNavigableMenu();
+                BindInput();
+                _viewInitialized = true;
             }
+
+            _transitionRequested = false;
         }
 
         private void InitializeNavigableMenu()
         {
+            if (menuNavigator == null) return;
             var setupData = new List<NavigableItemSetup>
             {
-                new NavigableItemSetup{Button = button_ReturnToTitle, OnConfirm = ReturnToTitle, OnFocused = OnFocused, OnUnfocused = OnUnfucused },
+                new NavigableItemSetup { Button = button_ReturnToTitle, OnConfirm = ReturnToTitle, OnFocused = OnFocused, OnUnfocused = OnUnfocused },
             };
 
-            menuNavigator.Initialize(setupData, focusIndicator: null, allowLooping: false, defaultFocusIndex: 0, autoSubscribeButtonClick: true, focusIndicatorOnTop: true, inputPlayer: cachedInputPlayer);
+            menuNavigator.Initialize(setupData, focusIndicator: null, allowLooping: false, defaultFocusIndex: 0,
+                autoSubscribeButtonClick: true, focusIndicatorOnTop: true, inputPlayer: _cachedInputPlayer);
         }
 
         private void BindInput()
         {
-            if (uiTitleContext != null) return;
-
-            var navigatorMoveCommand = new ThrottledMoveCommand(menuNavigator.Navigate, 150);
-            var confirmCommand = new ActionCommand(menuNavigator.ConfirmSelection);
-
-            uiTitleContext = CreateWindowContext(InputActions.ActionMaps.UIActions, InputActions.Contexts.UI)
-                .AddBinding(cachedInputPlayer.GetVector2Observable(InputActions.Actions.UI_FocusMove), navigatorMoveCommand)
-                .AddBinding(cachedInputPlayer.GetButtonObservable(InputActions.Actions.UI_Confirm), confirmCommand)
+            if (_uiContext != null || _cachedInputPlayer == null) return;
+            _uiContext = CreateWindowContext(InputActions.ActionMaps.UIActions, InputActions.Contexts.UI)
+                .AddBinding(_cachedInputPlayer.GetVector2Observable(InputActions.Actions.UI_FocusMove), new ThrottledMoveCommand(OnNavigatorMove, 150))
+                .AddBinding(_cachedInputPlayer.GetButtonObservable(InputActions.Actions.UI_Confirm), new ActionCommand(OnNavigatorConfirm))
                 .AddTo(gameObject);
 
-            SetWindowInputContext(cachedInputPlayer, uiTitleContext);
+            SetWindowInputContext(_cachedInputPlayer, _uiContext);
         }
 
-        bool bStartSceneTransition = false;
+        private void OnNavigatorMove(Vector2 direction)
+        {
+            if (IsInputTop && menuNavigator != null) menuNavigator.Navigate(direction);
+        }
+
+        private void OnNavigatorConfirm()
+        {
+            if (IsInputTop && menuNavigator != null) menuNavigator.ConfirmSelection();
+        }
+
         private void ReturnToTitle()
         {
-            if (bStartSceneTransition) return;
-            bStartSceneTransition = true;
-
-            var pkg = assetModule.GetPackage(AssetPackageName.DefaultPackage);
-            AssetManagementSceneIdentifier sceneTitle = new AssetManagementSceneIdentifier(
-                pkg.AsSceneLoader(),
-                ScenePath.Title,
-                LoadSceneMode.Additive,
-                true,
-                GameJamAssetRuntimeLabels.Buckets.Scene.Title);
-            AssetManagementSceneIdentifier sceneTransition = new AssetManagementSceneIdentifier(
-                pkg.AsSceneLoader(),
-                ScenePath.SimpleTransition,
-                LoadSceneMode.Additive,
-                true,
-                GameJamAssetRuntimeLabels.Buckets.Scene.Transition);
-            GlobalSceneNavigator.Instance.Push(
-                scene: sceneTitle,
-                interruptOperation: GameJamAssetCacheRuntime.CreateSceneTransitionOperation(pkg),
-                transitionDirector: new SimpleTransitionDirector(
-                    sceneIdentifier: sceneTransition,
-                    transitionDisplayData: new TransitionDisplayData(0.25f, 0.25f)));
+            if (_transitionRequested || GameContext == null) return;
+            ReturnToTitleAsyncFlow(GameContext.LifetimeToken).Forget();
         }
 
-        #region MenuNavigator
-        void OnFocused(Transform targetTF)
+        private async UniTaskVoid ReturnToTitleAsyncFlow(CancellationToken ct)
         {
-            var uiEffect = targetTF.GetComponent<UIEffect>();
-            if (uiEffect != null)
+            _transitionRequested = true;
+            try
             {
-                uiEffect.shadowFade = 0.6f;
+                bool ok = await GameContext.Flow.ReturnToTitleAsync(cancellationToken: ct);
+                if (!ok) _transitionRequested = false;
+            }
+            catch (OperationCanceledException)
+            {
+                _transitionRequested = false;
+            }
+            catch (Exception exception)
+            {
+                _transitionRequested = false;
+                Debug.LogWarning($"[UIWindowGameOver] ReturnToTitle failed: {exception.Message}");
             }
         }
 
-        void OnUnfucused(Transform targetTF)
+        private void OnFocused(Transform targetTF)
         {
+            if (targetTF == null) return;
             var uiEffect = targetTF.GetComponent<UIEffect>();
-            if (uiEffect != null)
-            {
-                uiEffect.shadowFade = 0f;
-            }
+            if (uiEffect != null) uiEffect.shadowFade = 0.6f;
         }
-        #endregion
+
+        private void OnUnfocused(Transform targetTF)
+        {
+            if (targetTF == null) return;
+            var uiEffect = targetTF.GetComponent<UIEffect>();
+            if (uiEffect != null) uiEffect.shadowFade = 0f;
+        }
     }
 }

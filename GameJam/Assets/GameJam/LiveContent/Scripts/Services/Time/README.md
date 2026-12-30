@@ -1,53 +1,55 @@
 # 玩法时间（GameplayTime）
 
-暂停、慢动作、加速的统一入口，外加一个给玩法代码读的可缩放时钟。**UI 与音频不跟随。**
+本模块提供统一的玩法暂停、慢动作和加速入口，并提供一个按倍率缩放的时间源 `GameplayClock` 供玩法代码读取。模块只修改 `Time.timeScale` 和自身的时钟值，不改变 UI 动画调度器和音频播放速度。
 
 ## 目录结构
 
 ```text
 LiveContent/Scripts/Services/Time/
-  ── 策略层（纯逻辑，不碰 UnityEngine）
-  IGameplayTimeService.cs            契约 + GameplayTimeState + GameplayTimeHandle
-  GameplayTimeService.cs             暂停 / 倍率合成器
-  ── 应用层（把合成结果写进某个时间载体，可多个并联）
-  IGameplayTimeApplier.cs            载体抽象
-  UnityTimeScaleApplier.cs           写 Time.timeScale / fixedDeltaTime
-  CompositeGameplayTimeApplier.cs    多个载体扇出（允许空集合）
-  ── 时钟层（给玩法代码读的时间）
-  IGameplayClock.cs                  时钟契约
-  GameplayClock.cs                   纯 C# 实现，只接受外部推进
-  UnityGameplayClockDriver.cs        MonoBehaviour，每帧把引擎时间推进给时钟
+  策略层（纯 C# 逻辑，不依赖 UnityEngine）
+  IGameplayTimeService.cs            接口、GameplayTimeState 与 GameplayTimeHandle
+  GameplayTimeService.cs             暂停与倍率合成实现
+  应用层（把合成结果写入具体的引擎时间载体）
+  IGameplayTimeApplier.cs            时间载体接口
+  UnityTimeScaleApplier.cs           写入 Time.timeScale 并调整 fixedDeltaTime
+  CompositeGameplayTimeApplier.cs    把结果同时分发给多个载体
+  时钟层（提供给玩法代码读取的时钟）
+  IGameplayClock.cs                  时钟接口
+  GameplayClock.cs                   纯 C# 时钟实现，由外部逐帧推进
+  UnityGameplayClockDriver.cs        MonoBehaviour 驱动器，每帧把引擎时间喂给时钟
 ```
 
-## 三层结构
+## 分层结构
+
+数据流向如下：
 
 ```text
-          PushPause / PushScale / ReleaseAll / ResetAll        ← 调用方只认这一层
+  PushPause / PushScale / ReleaseAll / ResetAll（业务调用入口）
                       ↓
-  策略层  IGameplayTimeService → GameplayTimeService
-          任一暂停即冻结，多个倍率相乘后夹到 [0.05, 8]
+  策略层 IGameplayTimeService（GameplayTimeService）
+          存在任一暂停句柄则倍率为 0；多个倍率句柄相乘后限制在 [0.05, 8]
                       ↓ Apply(appliedTimeScale)
-  应用层  CompositeGameplayTimeApplier → [UnityTimeScaleApplier, ...]
-          决定「倍率落到哪个时钟载体上」
+  应用层 CompositeGameplayTimeApplier（向 UnityTimeScaleApplier 等载体分发）
+          决定倍率写入哪些时间载体
                       ↓
-  时钟层  GameplayClock ← UnityGameplayClockDriver（Update，执行序 -10000）
-          给玩法代码一个暂停即停的 DeltaTime / Time / Tick
+  时钟层 GameplayClock（由 UnityGameplayClockDriver 在 Update 中推进）
+          为玩法代码提供 DeltaTime、FixedDeltaTime、Time、Tick 等只读属性
 ```
 
-分层理由：策略层不认识 `UnityEngine`，所以暂停语义可以脱离引擎单测；载体可以换（`Time.timeScale` → WorldTime → 联机 tick 累加器）而策略层不改；玩法代码读时钟而不是 `Time.deltaTime`，将来即使不再用 `timeScale` 也无需改玩法。
+策略层不引用 `UnityEngine`，只处理暂停句柄和倍率句柄的合成规则。`IGameplayTimeApplier` 决定把合成后的倍率写到哪个载体（默认写 `Time.timeScale` 和 `fixedDeltaTime`）。业务代码读取 `GameplayClock` 而不是直接读 `Time.deltaTime`，方便后续调整底层时间载体。
 
-合成规则（策略层）：
+策略层的合成规则：
 
-- 任一个暂停句柄存在 → 玩法时间冻结（`appliedTimeScale = 0`）。
-- 多个倍率句柄**相乘**，再夹到 `[0.05, 8]`。
-- 暂停期间 `Scale` 保留原值、`AppliedTimeScale` 为 0，HUD 可以显示「2x 已挂起」。
-- 句柄重复 `Dispose` 安全；`ReleaseAll(owner)` 释放某 owner 的全部句柄；`ResetAll()` 释放全部并恢复 1 倍速。
+- 只要存在任意一个暂停句柄，`AppliedTimeScale` 就为 `0`（玩法冻结）。
+- 没有暂停时，所有有效的倍率句柄相乘得到目标倍率，并夹到 `[0.05, 8]` 区间。
+- 暂停期间 `Scale` 属性仍保留当前的倍率值，`AppliedTimeScale` 为 `0`，HUD 可以据此显示类似“2 倍速（已暂停）”的状态。
+- 句柄 `Dispose` 是幂等的；`ReleaseAll(owner)` 释放指定 owner 名下的全部句柄；`ResetAll()` 释放所有句柄并恢复为 1 倍速。
 
-## 接入
+## 使用方法
 
-### 1. 暂停（已接入）
+### 1. 暂停玩法
 
-`UIWindowInGameMenu` 在 `OnOpened` 压入暂停、`OnClosed` 归还、`OnDisable` 兜底 `ReleaseAll`。其它窗口要暂停玩法照抄：
+`UIWindowInGameMenu` 在 `OnOpened` 中压入暂停句柄、在 `OnClosed` 中归还，并在 `OnDisable` 中做兜底释放。其他需要暂停玩法的窗口也按同样模式处理（`gameplayTime` 取自 `GameContext.GameplayTime`）：
 
 ```csharp
 private GameplayTimeHandle _pauseHandle;
@@ -55,139 +57,149 @@ private GameplayTimeHandle _pauseHandle;
 protected override void OnOpened()
 {
     base.OnOpened();
-    _pauseHandle = gameplayTime.PushPause(this);
+    var service = GameContext?.GameplayTime;
+    if (service != null) _pauseHandle = service.PushPause(this);
 }
 
 protected override void OnClosed()
 {
+    ReleasePause();
     base.OnClosed();
-    _pauseHandle.Dispose();
-    _pauseHandle = default;
 }
 
 private void OnDisable()
 {
-    gameplayTime?.ReleaseAll(this);
+    ReleasePause();
+}
+
+private void ReleasePause()
+{
+    _pauseHandle.Dispose();
+    _pauseHandle = default;
+    GameContext?.GameplayTime?.ReleaseAll(this);
 }
 ```
 
-### 2. 慢动作 / 加速
+在 `OnDisable` 中兜底是因为 GameObject 被直接销毁或停用时不会走完整的 `OnClosed` 流程，避免窗口销毁后留下未释放的暂停句柄导致游戏一直处于 0 倍速。
+
+### 2. 慢动作与加速
+
+使用 `PushScale` 推入一个倍率，效果结束后 `Dispose` 对应句柄：
 
 ```csharp
-// 命中时慢放到 0.3 倍，0.2 秒后恢复
-GameplayTimeHandle slow = gameplayTime.PushScale(this, 0.3f);
+IGameplayTimeService time = GameContext.GameplayTime;
+
+// Slow down to 0.3x for 0.2 real-time seconds, then release
+GameplayTimeHandle slow = time.PushScale(this, 0.3f);
 await UniTask.Delay(200, DelayType.Realtime, cancellationToken: token);
 slow.Dispose();
 ```
 
-多个来源叠加时乘算，例如 0.5 × 2 = 1；要「取最慢」而不是相乘，改 `GameplayTimeService.Apply` 里的合成方式。
+多个倍率句柄叠加时按乘法计算（例如 `0.5 × 2 = 1.0`）。如果项目需要改为“取最小倍率”或其他合成规则，在 `GameplayTimeService` 的倍率合成方法中调整。
 
-### 3. 玩法代码读时间
+### 3. 玩法代码读取时钟
+
+在窗口中通过 `GameContext.GameplayClock` 获取，在普通 MonoBehaviour 中通过注入的 `IGameContext.GameplayClock` 获取：
 
 ```csharp
-IGameplayClock clock = Singleton<GameInstance>.Instance.GameplayClock;
+IGameplayClock clock = gameContext.GameplayClock;
 
-float dt = clock.DeltaTime;              // 暂停时为 0，倍率已乘好
-float fixedDt = clock.FixedDeltaTime;    // FixedUpdate 阶段用这个，不要用 dt
-float realDt = clock.UnscaledDeltaTime;  // 真实帧间隔，暂停也有值
-double elapsed = clock.Time;             // 累计玩法时间，暂停不增长
-long frame = clock.Tick;                 // 推进次数，暂停期间仍递增
+float dt = clock.DeltaTime;              // 本帧缩放后的时间步长，暂停时为 0
+float fixedDt = clock.FixedDeltaTime;    // FixedUpdate 中使用的步长
+float realDt = clock.UnscaledDeltaTime;  // 未缩放的真实帧间隔，暂停时也有值
+double elapsed = clock.Time;             // 累计玩法时间，暂停时不增长
+long frame = clock.Tick;                 // 累计时钟推进次数，每次 Advance 都会加 1
 ```
 
-用 `Tick` 而不是 `Time` 做「每 N 帧一次」的逻辑：`Time` 受倍率影响，`Tick` 与驱动帧对齐。
+做“每隔若干次推进执行一次”的逻辑时读 `Tick`，不要用 `Time`：因为 `Time` 会受倍率影响增长变慢或停止，而 `Tick` 每次时钟推进都会递增（包括暂停期间的推进）。需要“每隔 N 秒游戏时间执行一次”的逻辑才读 `Time`。
 
-### 4. 换 / 加 applier（WorldTime 场景）
+### 4. 组合多个时间应用器（Applier）
 
-只在组合根改一行，策略层与所有调用方零改动：
+在 `GameRuntime.InitializeGameplayTime` 中可以配置 `CompositeGameplayTimeApplier` 的载体列表，策略层和所有调用方都不需要修改：
 
 ```csharp
-// GameInstance.InitializeGameplayTime
 var applier = new CompositeGameplayTimeApplier(new IGameplayTimeApplier[]
 {
-    new UnityTimeScaleApplier(),   // 过渡期保留，UI/Timeline 仍吃 timeScale
-    new WorldTimeApplier(world),   // 新增：把倍率写进 World 的时间源
+    new UnityTimeScaleApplier(),
+    // Add additional IGameplayTimeApplier implementations here.
 });
 ```
 
-`CompositeGameplayTimeApplier` 允许**空集合**：当上层完全接管时间、不再需要写 `Time.timeScale` 时，传空列表即可，策略层照常合成，只是没有人接收。
+`CompositeGameplayTimeApplier` 允许传入空集合：当项目的时间完全由自定义驱动器接管、不再需要修改 `Time.timeScale` 时，传入空数组后策略层照常合成并分发结果，只是没有引擎载体接收。
 
-### 5. HUD 显示
+### 5. 在 HUD 上显示当前倍率
+
+订阅 `IGameplayTimeService.Changed` 属性可以在暂停、恢复或倍率改变时更新 HUD 文本（`label` 为 `TMP_Text` 组件，`gameplayTime` 为 `GameContext.GameplayTime`）：
 
 ```csharp
 gameplayTime.Changed.Subscribe(state => label.SetText($"x{state.Scale:0.#}")).AddTo(this);
 ```
 
-## 与 World 时间的关系（当前边界）
+## 与 World 时间的关系
 
-包内 `CycloneGames.GameplayFramework.Runtime.GameplayWorldTickDriver` 是 **sealed**，`Bind/Unbind` 为 **internal**，`Update` 里直接读 `Time.deltaTime`，没有任何可注入的时间源。**项目侧无法替换 World 的 tick 时间源**，所以现阶段：
+`CycloneGames.GameplayFramework` 包中的 `GameplayWorldTickDriver` 在内部直接读取 `Time.deltaTime` 推进 World，没有对外开放时间源注入接口。因此当前 World 的 Tick 速度由 `UnityTimeScaleApplier` 通过修改 `Time.timeScale` 间接控制。
 
-- World 的时间仍然只能由 `Time.timeScale` **间接**控制（`UnityTimeScaleApplier` → `timeScale` → `Time.deltaTime`）。
-- 本模块的 `GameplayClock` 只服务项目侧玩法代码，不驱动 World。
-- 将来要接 WorldTime，**必须由包提供公开扩展点**（例如可注入的 `ITimeProvider`）。在包提供之前，项目侧不越界改包，也不用反射去改 private 字段。
+本模块的 `GameplayClock` 只服务于项目层的玩法代码（如窗口、项目内自定义组件、玩法逻辑），不直接驱动 GameplayFramework 的 World。
 
-另外 `GameplayWorldTickDriver` 的执行序是 `-9999`，本项目 `UnityGameplayClockDriver` 取 `-10000`，保证同一帧里时钟先推进、玩法 tick 后执行。
+驱动执行顺序已经对齐：`UnityGameplayClockDriver` 的 `DefaultExecutionOrder` 为 `-10000`，包内 `GameplayWorldTickDriver` 为 `-9999`，保证同一帧内先推进 `GameplayClock` 再执行 World 的 Tick。
 
-## 联机 / 确定性的边界
+## 联机与确定性说明
 
-**本模块只管表现时间，不管模拟时间。**
+本模块控制的是表现层时间（`float` 帧间隔乘以倍率），不用于联机权威模拟或帧同步模拟。浮点帧间隔随帧率浮动，相同的输入序列在不同机器上推进结果会不同。
 
-- `IGameplayClock` 的输入是 `float` 帧间隔，随帧率浮动，**不可用于权威模拟**：同一段逻辑在两台机器上会得到不同的结果。
-- 联机 / 回放 / 帧同步需要的是**整数 tick**：固定步长累加器（或服务器下发 tick）逐 tick 推进模拟，倍率只是「一帧跑几个 tick」的换算，不进入模拟状态。
-- 因此当项目接入联机后，应该新增一个 tick 驱动的时钟实现（`IGameplayClock` 的另一个实现，或独立的 `ISimulationClock`），把 `Time`/`Tick` 由模拟循环喂进；`GameplayClock` 退回纯表现用途（动画、粒子、镜头阻尼）。
-- 暂停在联机下必须由权威端决定；客户端本地 `PushPause` 只应影响本地表现，不能影响模拟 tick。
+如果项目后续接入帧同步或权威 Tick 模拟：
 
-## 物理三档取舍
+- 模拟推进需要改为整数 Tick 的固定步长累加器，倍率只用于换算“一个渲染帧执行几个模拟 Tick”，不直接乘进模拟状态。
+- 可以新增一个由模拟循环推进的时钟类（实现 `IGameplayClock` 接口或单独的 `ISimulationClock`）供模拟层读取，把现有的 `GameplayClock` 用于动画、特效和镜头阻尼等表现逻辑。
+- 联机中的暂停由权威端决定；本地调用的 `PushPause` 只应作用于本地表现，不能停止模拟 Tick。
 
-`UnityTimeScaleApplier` 选的是第一档：
+## 物理步长策略
 
-| 方案 | 做法 | 优点 | 代价 |
-| --- | --- | --- | --- |
-| **改步长**（当前） | 慢放时 `fixedDeltaTime = base * max(timeScale, 0.1)` | 物理仍按实时步频跑，帧数不暴增，慢放手感自然 | 步长与项目设定不一致，参数敏感的物理（车辆、布娃娃）在慢放下行为会有偏差；倍率下限被 10% 卡住 |
-| `Physics.simulate` | 关掉自动模拟，自己按倍率调 `Physics.simulate(dt)` | 完全掌控物理时间，可实现逐帧精确慢放 | 与 `FixedUpdate` 的时序耦合复杂，易与其他包（角色控制器）打架，调试成本高 |
-| 固定步长不缩放 | `fixedDeltaTime` 保持不变，只改 `timeScale` | 物理行为在任何倍率下完全一致，最好预测 | 慢放时物理「一顿一顿」：单位时间内的模拟步数不够，画面抖动 |
+`UnityTimeScaleApplier` 采用的策略是“慢放时缩短 `fixedDeltaTime`、加速时保持 `fixedDeltaTime` 不变”：
 
-加速时刻意不改步长（保持基线），因为放大步长会直接带来穿透和隧穿；倍率上限 `MAX_SCALE = 8` 就是为这条兜底。
+- 慢放时把 `fixedDeltaTime` 按当前倍率缩短（下限比例限制由内部的 `MIN_FIXED_DELTA_RATIO` 控制），使物理引擎在单位真实时间内执行同样频率的模拟步，慢放画面平滑。副作用是步长与项目默认物理步长不同，对步长敏感的物理对象（如车辆、布娃娃）在慢放下行为可能略有偏差。
+- 加速时保持 `fixedDeltaTime` 不变，避免把物理步长放大导致物体穿透碰撞体（隧穿）。倍率上限设为 `8` 也是为了避免单步位移过大。
 
-## 鲁棒性约定
+另外两种物理时间方案的特点供调整时参考：
 
-时钟层是玩法的唯一时间来源，五个边界条件在实现里硬性兜住，不依赖调用方自觉：
+- 固定 `fixedDeltaTime` 不变、只改 `timeScale`：物理行为在任何倍率下最一致，但慢放时单位真实时间内的物理步数变少，画面会显得一顿一顿。
+- 关闭 Unity 自动物理模拟并手动调用 `Physics.simulate`：可以完全自定义物理推进时间，但需要自己处理与 `FixedUpdate` 和其他物理控制组件的时序关系。
 
-| 情形 | 处理 | 位置 |
-| --- | --- | --- |
-| 切后台 / 断点 / 编辑器卡顿后的一帧长达数秒 | 单帧时长夹到 `0.25s`，避免一帧位移几秒 | `GameplayClock.MAX_DELTA_SECONDS` |
-| `FixedUpdate` 阶段读时间 | 用 `FixedDeltaTime`；`DeltaTime` 在那里是帧时长，语义错误 | `IGameplayClock` |
-| 同帧被推进两次（场景里出现第二个 driver） | 按驱动戳去重，第二次直接丢弃 | `GameplayClock.Advance` 的 `stamp` |
-| 倍率为 `NaN` / `0` / 负数 / 无穷 | 当帧按 0 处理，不污染累计时间 | `GameplayClock.Advance` |
-| 驱动宿主被 `SetActive(false)` 或组件被 disable | 立即 `Halt()` 把本帧时长归零 | `UnityGameplayClockDriver.OnDisable` |
+## 边界保护规则
 
-驱动戳由驱动侧决定：Unity 传 `Time.frameCount`，联机 tick 驱动传 tick 序号。只要同一帧内戳不变，重复调用就是无害的空操作。
+`GameplayClock` 内部对异常输入做了保护：
 
-两点边界要清楚：上限夹的是**真实**帧时长，加速倍率会等比放大玩法步长，这是加速的本意；首次 `Advance` 之前所有属性都是 0，第一帧的 `FixedUpdate` 因此拿不到步长。
+- 单帧时间上限：真实帧间隔 `unscaledDeltaTime` 超过 `0.25` 秒时按 `0.25` 秒计算（常量 `GameplayClock.MAX_DELTA_SECONDS`），避免切后台、断点调试或卡顿恢复后一帧位移过大。注意这个上限作用于缩放前的真实帧时间，加速倍率会在此基础上等比放大结果。
+- `FixedDeltaTime` 计算：暂停时 `DeltaTime` 和 `FixedDeltaTime` 都为 `0`；非暂停时 `FixedDeltaTime` 取自传入的固定步长参数（同样限制在 `0.25` 秒以内）。
+- 同帧重复推进去重：每次 `Advance` 传入一个推进戳 `stamp`（Unity 驱动传 `Time.frameCount`），如果与上一次推进戳相同则直接忽略。场景中即使存在第二个驱动器也不会把同一帧时间加两次。
+- 非法倍率处理：传入的倍率为 `NaN`、小于等于 0 或无穷大时，本帧按 `0` 倍率处理，不污染累计时间 `Time`。
+- 组件停用保护：驱动器 `OnDisable` 时调用 `Halt()` 把本帧的 `DeltaTime`、`UnscaledDeltaTime` 和 `FixedDeltaTime` 立即归零。
+- 首次推进前状态：第一次调用 `Advance` 之前，时钟的所有时间属性都是 `0`。
 
-## 必须遵守的约定
+## 使用约定
 
-1. **UI 动画一律走 unscaled**：`LMotion.Create(...).WithScheduler(MotionScheduler.UpdateIgnoreTimeScale)`。LitMotion 默认吃 `timeScale`，漏设会在暂停时冻住。窗口开合由 UIFramework 的 `LitMotionTransitionDriver` 负责，已满足。
-2. **流程类等待用 `DelayType.Realtime`**：资源加载、过场、UI 计时。只有「玩法内倒计时」才用 `DeltaTime`，暂停时那种倒计时本就该停。
-3. **音频与暂停无关**：本模块不碰 `AudioListener`、不碰 Wwise / CycloneAudio，需要压低 BGM 请在音频侧自行订阅 `Changed`。
-4. **`timeScale` 是全局状态**：带着暂停切场景会把过场冻住。`SceneEntryPointGameplay.OnFinalize` 已调用 `ResetAll()` 兜底。
-5. **玩法代码不要直接读 `Time.deltaTime`**：读 `GameplayClock.DeltaTime`，否则将来去掉 `timeScale` 时会漏改。
+1. UI 动画使用非缩放时间：LitMotion 动画使用 `LMotion.Create(...).WithScheduler(MotionScheduler.UpdateIgnoreTimeScale)`。LitMotion 默认使用受 `timeScale` 影响的调度器，漏设会在暂停时卡住 UI 动画。窗口自身的开合动画和转场动画也要确认使用非缩放调度。
+2. 流程等待使用真实时间：资源加载超时、过场计时、UI 延迟关闭等使用 `DelayType.Realtime` 或 `UnityEngine.Time.unscaledDeltaTime`。只有“玩法内的战斗倒计时”才用 `DeltaTime`（暂停时这种倒计时应跟着停）。
+3. 音频独立处理：本模块不修改 `AudioListener` 或音频播放器速度。需要暂停或压低背景音乐时，在音频管理代码中订阅 `IGameplayTimeService.Changed` 自行处理。
+4. 场景切换前复位倍率：`Time.timeScale` 是全局状态，带着暂停离开 Gameplay 会冻住后续转场动画。`GameplaySceneLifecycle.OnExitSceneAsync` 在清理的第一步调用 `GameplayTime.ResetAll()` 恢复 `timeScale = 1`。
+5. 不要在 `FixedUpdate` 中读取 `DeltaTime`：在 `FixedUpdate` 阶段做移动请读取 `FixedDeltaTime`，`DeltaTime` 是帧间隔，在 `FixedUpdate` 中读取会导致不同帧率下速度不一致。
+6. 命名空间冲突提醒：本模块目录的命名空间是 `GameJam.Service.Time`，在该命名空间或其子命名空间中直接写 `Time` 会被编译器解析为该命名空间而不是 `UnityEngine.Time`，报 CS0234。在本模块代码中访问引擎时间请写全 `UnityEngine.Time`。
 
 ## 常见错误
 
-- **退出暂停后游戏仍是静止的**：句柄没有归还，或窗口被销毁时未走 `OnClosed`。用 `ReleaseAll` / `ResetAll` 兜底。
-- **暂停菜单打开后按钮点不动**：UI 用到了受 `timeScale` 影响的动画或 `DelayType.DeltaTime`。
-- **慢放时物理抖动**：`UnityTimeScaleApplier` 已按倍率缩短 `fixedDeltaTime`，若改倍率下限记得同步检查 `MIN_FIXED_DELTA_RATIO`。
-- **加速后物理穿透**：加速刻意不改 `fixedDeltaTime`，倍率过高时单帧位移会变大，必要时调 `MAX_SCALE`。
-- **时钟不动**：`[GameplayClock]` 宿主被误销毁，或 `UnityGameplayClockDriver.Bind` 没被调用。它在 `GameInstance.Initialize` 里创建，`Dispose` 里解绑销毁。
-- **`FixedUpdate` 里位移明显偏快或偏慢**：读了 `DeltaTime` 而不是 `FixedDeltaTime`。帧率越高偏差越大，是语义错误而非精度问题。
-- **物理行为在慢放下和正常速度不一致**：慢放改写了 `fixedDeltaTime`，参数敏感的物理（车辆、布娃娃）本来就会偏离；要完全一致就得放弃慢放改步长的做法，见上面的取舍表。
-- **`Time.timeScale` 编译报 CS0234**：本目录的命名空间是 `GameJam.Service.Time`，裸写 `Time` 会被解析成这个命名空间而不是 `UnityEngine.Time`。本目录内的引擎时钟访问一律写全名 `UnityEngine.Time.xxx`。
+- 关闭暂停菜单后游戏仍不动：暂停句柄没有归还。检查窗口关闭路径是否走到了 `OnClosed`，或 `OnDestroy` 是否有兜底 `ReleaseAll(this)`。
+- 暂停菜单打开后按钮无响应或动画卡住：检查菜单动画是否使用了 LitMotion 默认时间缩放调度器，或计时是否用了 `Time.deltaTime`。
+- 慢放时物理抖动或行为异常：检查 `UnityTimeScaleApplier` 是否生效、`MIN_FIXED_DELTA_RATIO` 下限是否过小，或对物理参数敏感的对象是否受步长变化影响。
+- 加速后物体穿过碰撞体：检查倍率是否过高，必要时调整倍率上限或改用固定步长累加器方案。
+- 时钟属性一直为 0：`[GameplayClock]` 宿主对象被外部销毁，或 `UnityGameplayClockDriver` 被停用触发了 `Halt()`。该宿主由 `GameRuntime.InitializeGameplayTime` 创建并经 `SceneRootHost` 放入常驻场景，不应被手动删除。
+- 在 `FixedUpdate` 中速度随帧率变化：确认移动计算读取的是 `FixedDeltaTime` 而不是 `DeltaTime`。
 
-## 验证步骤
+## 手动检查清单
 
-1. Gameplay 里按 ESC 打开暂停菜单：角色、物理、Timeline 全部停住，菜单动画与鼠标响应正常。
-2. 点「返回游戏」：玩法恢复，无「卡一帧」以外的异常。
-3. 暂停状态下点「返回标题」：过场正常播放并完成（不会停在黑屏）。
-4. 连续开关暂停菜单 5 次：`Time.timeScale` 最终为 1，Console 无异常。
-5. 调 `PushScale(this, 0.5f)` 后观察角色位移变慢、UI 动画速度不变。
-6. 打印 `GameplayClock.DeltaTime` / `Tick`：暂停时 `DeltaTime == 0` 且 `Tick` 继续递增，恢复后 `DeltaTime` 回到正常帧间隔。
+修改时间系统相关逻辑后，可在 Gameplay 中按以下顺序手动检查行为是否符合预期：
+
+1. 按 ESC 打开游戏内菜单：角色移动、物理模拟和过场计时停止，菜单按钮动画和鼠标点击响应正常。
+2. 点击返回游戏：游戏恢复原有速度，没有残留暂停。
+3. 在暂停状态下点击返回标题：转场遮罩动画正常播放并完成场景切换，不会卡在黑屏。
+4. 连续开关暂停菜单数次后返回游戏：`Time.timeScale` 恢复为 `1`。
+5. 在代码中临时调用 `PushScale` 推入 `0.5` 倍率：角色移动和物理变慢，UI 动画速度不变，句柄释放后恢复 `1` 倍速。

@@ -1,40 +1,22 @@
+using System;
 using System.Collections.Generic;
+using System.Threading;
 using Coffee.UIEffects;
-using CycloneGames.AssetManagement.Runtime;
-using CycloneGames.AssetManagement.Runtime.Integrations.Navigathena;
 using CycloneGames.InputSystem.Runtime;
-using GameJam.Services.Platform;
 using CycloneGames.UIFramework.Runtime;
-using CycloneGames.Utility.Runtime;
 using Cysharp.Threading.Tasks;
-using GameJam.AOT;
-using GameJam.AssetManagement;
 using GameJam.Input.Generated;
-using GameJam.Scene;
 using GameJam.Service;
-using MackySoft.Navigathena.SceneManagement;
 using R3;
 using TMPro;
-using UnityStarter.UI;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using UnityEngine.UI;
-using GameJam.HotUpdate;
-using GameJam.Bootstrap;
-using CycloneGames.Logging;
 
 namespace GameJam.UI
 {
     public class UIWindowTitle : GameJamUIWindow
     {
         private const string DEBUG_FLAG = "[UIWindowTitle]";
-        IAssetModule assetModule => Singleton<AddressablesModule>.Instance;
-        IUIService uiService => Singleton<GameJam.HotUpdate.GameInstance>.Instance.UIService;
-        ILocalizationService localizationService => Singleton<LocalizationService>.Instance;
-        DeviceSettingsService deviceSettingsService => Singleton<DeviceSettingsService>.Instance;
-        InputManager inputManager => Singleton<GameJam.HotUpdate.GameInstance>.Instance.Input;
-        private IInputPlayer cachedInputPlayer;
-        private InputContext uiTitleContext;
 
         [SerializeField] private MenuNavigatorVertical menuNavigator;
         [SerializeField] private AppVersionInfo appVersionInfo;
@@ -53,240 +35,237 @@ namespace GameJam.UI
         [SerializeField] private Button Button_SwitchLanguageNext;
         [SerializeField] private TMP_Text Text_LanguageDisplay;
 
+        private ILocalizationService _localizationService;
+        private DeviceSettingsService _deviceSettingsService;
+        private IInputPlayer _cachedInputPlayer;
+        private InputContext _uiTitleContext;
+        private bool _viewInitialized;
+        private bool _transitionRequested;
 
-        void Start()
+        protected override void OnOpening()
         {
-            cachedInputPlayer = inputManager?.GetInputPlayer(0);
+            base.OnOpening();
 
-            appVersionInfo?.UpdateVersionDisplayEvent?.Invoke(assetModule)
-                .AttachExternalCancellation(this.GetCancellationTokenOnDestroy())
-                .Forget();
+            if (!_viewInitialized)
+            {
+                _localizationService = GameContext?.Localization;
+                _deviceSettingsService = GameContext?.DeviceSettings;
+                _cachedInputPlayer = GameContext?.Input != null ? GameContext.Input.GetInputPlayer(0) : null;
 
-            localizationService.OnLanguageChanged -= UpdateLanguageDisplay;
-            localizationService.OnLanguageChanged += UpdateLanguageDisplay;
+                if (_localizationService != null)
+                {
+                    _localizationService.OnLanguageChanged -= UpdateLanguageDisplay;
+                    _localizationService.OnLanguageChanged += UpdateLanguageDisplay;
+                }
+
+                InitializeNavigableMenu();
+                BindInput();
+
+                if (Button_SwitchLanguageBack != null)
+                    Button_SwitchLanguageBack.OnClickAsObservable().Subscribe(_ => ChangeLanguageBack()).AddTo(gameObject);
+                if (Button_SwitchLanguageNext != null)
+                    Button_SwitchLanguageNext.OnClickAsObservable().Subscribe(_ => ChangeLanguageNext()).AddTo(gameObject);
+
+                _viewInitialized = true;
+            }
+
+            if (appVersionInfo != null && GameContext != null)
+            {
+                appVersionInfo.UpdateVersionDisplayEvent?.Invoke(GameContext.AssetModule)
+                    .AttachExternalCancellation(OpenInfo.LifetimeToken.CanBeCanceled ? OpenInfo.LifetimeToken : GameContext.LifetimeToken)
+                    .Forget();
+            }
+
             UpdateLanguageDisplay();
+            if (button_Start != null) button_Start.interactable = true;
+            _transitionRequested = false;
 
-            InitializeNavigableMenu();
-            BindInput();
-
-            bool hasSaveData = false; // TODO: 接入存档检查，否则 Continue 按钮始终隐藏
-            button_Continue?.gameObject?.SetActive(hasSaveData);
+            bool hasSaveData = false; // TODO: wire save-data check when persistence module is added.
+            if (button_Continue != null) button_Continue.gameObject.SetActive(hasSaveData);
         }
 
         protected override void OnDestroy()
         {
-            localizationService.OnLanguageChanged -= UpdateLanguageDisplay;
+            if (_localizationService != null)
+                _localizationService.OnLanguageChanged -= UpdateLanguageDisplay;
             base.OnDestroy();
-        }
-
-        private void OnEnable()
-        {
-            if (cachedInputPlayer != null)
-            {
-                InitializeNavigableMenu();
-            }
         }
 
         private void InitializeNavigableMenu()
         {
+            if (menuNavigator == null) return;
+
             var setupData = new List<NavigableItemSetup>
             {
-                new NavigableItemSetup{Button = button_Continue, OnConfirm = ContinuePlay, OnFocused = OnFocused, OnUnfocused = OnUnfucused },
-                new NavigableItemSetup{Button = button_Start, OnConfirm = StartNewGame, OnFocused = OnFocused, OnUnfocused = OnUnfucused },
-                new NavigableItemSetup{Button = button_Settings, OnConfirm = Settings, OnFocused = OnFocused, OnUnfocused = OnUnfucused },
-                new NavigableItemSetup{Button = button_Language, OnConfirm = Language, OnFocused = OnFocused, OnUnfocused = OnUnfucused, OnNavigateLeft = ChangeLanguageBack, OnNavigateRight = ChangeLanguageNext },
-                new NavigableItemSetup{Button = button_Tutorial, OnConfirm = Tutorial, OnFocused = OnFocused, OnUnfocused = OnUnfucused },
-                new NavigableItemSetup{Button = button_Credits, OnConfirm = Credits, OnFocused = OnFocused, OnUnfocused = OnUnfucused },
-                new NavigableItemSetup{Button = button_ExitGame, OnConfirm = ExitGame, OnFocused = OnFocused, OnUnfocused = OnUnfucused },
+                new NavigableItemSetup { Button = button_Continue, OnConfirm = ContinuePlay, OnFocused = OnFocused, OnUnfocused = OnUnfocused },
+                new NavigableItemSetup { Button = button_Start, OnConfirm = StartNewGame, OnFocused = OnFocused, OnUnfocused = OnUnfocused },
+                new NavigableItemSetup { Button = button_Settings, OnConfirm = Settings, OnFocused = OnFocused, OnUnfocused = OnUnfocused },
+                new NavigableItemSetup { Button = button_Language, OnConfirm = Language, OnFocused = OnFocused, OnUnfocused = OnUnfocused, OnNavigateLeft = ChangeLanguageBack, OnNavigateRight = ChangeLanguageNext },
+                new NavigableItemSetup { Button = button_Tutorial, OnConfirm = Tutorial, OnFocused = OnFocused, OnUnfocused = OnUnfocused },
+                new NavigableItemSetup { Button = button_Credits, OnConfirm = Credits, OnFocused = OnFocused, OnUnfocused = OnUnfocused },
+                new NavigableItemSetup { Button = button_ExitGame, OnConfirm = ExitGame, OnFocused = OnFocused, OnUnfocused = OnUnfocused },
             };
 
-            menuNavigator.Initialize(setupData, focusIndicator: null, allowLooping: false, defaultFocusIndex: 0, autoSubscribeButtonClick: true, focusIndicatorOnTop: true, inputPlayer: cachedInputPlayer);
-
-            Button_SwitchLanguageBack.OnClickAsObservable().Subscribe(_ => ChangeLanguageBack()).AddTo(Button_SwitchLanguageBack?.gameObject);
-            Button_SwitchLanguageNext.OnClickAsObservable().Subscribe(_ => ChangeLanguageNext()).AddTo(Button_SwitchLanguageNext?.gameObject);
+            menuNavigator.Initialize(
+                setupData,
+                focusIndicator: null,
+                allowLooping: false,
+                defaultFocusIndex: 0,
+                autoSubscribeButtonClick: true,
+                focusIndicatorOnTop: true,
+                inputPlayer: _cachedInputPlayer);
         }
 
-        void BindInput()
+        private void BindInput()
         {
-            if (uiTitleContext != null) return;
-            if (cachedInputPlayer == null) return;
+            if (_uiTitleContext != null || _cachedInputPlayer == null) return;
 
-            var navigatorMoveCommand = new ThrottledMoveCommand(OnNavigatorMove, 150);
+            var moveCommand = new ThrottledMoveCommand(OnNavigatorMove, 150);
             var confirmCommand = new ActionCommand(OnNavigatorConfirm);
 
-            uiTitleContext = CreateWindowContext(InputActions.ActionMaps.UIActions, InputActions.Contexts.UI)
-                .AddBinding(cachedInputPlayer.GetVector2Observable(InputActions.Actions.UI_FocusMove), navigatorMoveCommand)
-                .AddBinding(cachedInputPlayer.GetButtonObservable(InputActions.Actions.UI_Confirm), confirmCommand)
+            _uiTitleContext = CreateWindowContext(InputActions.ActionMaps.UIActions, InputActions.Contexts.UI)
+                .AddBinding(_cachedInputPlayer.GetVector2Observable(InputActions.Actions.UI_FocusMove), moveCommand)
+                .AddBinding(_cachedInputPlayer.GetButtonObservable(InputActions.Actions.UI_Confirm), confirmCommand)
                 .AddTo(gameObject);
 
-            SetWindowInputContext(cachedInputPlayer, uiTitleContext);
+            SetWindowInputContext(_cachedInputPlayer, _uiTitleContext);
         }
 
-        // While a child window (settings, tutorial) is open the title menu stops taking navigation.
         private void OnNavigatorMove(Vector2 direction)
         {
-            if (!IsInputTop) return;
+            if (!IsInputTop || menuNavigator == null) return;
             menuNavigator.Navigate(direction);
         }
 
         private void OnNavigatorConfirm()
         {
-            if (!IsInputTop) return;
+            if (!IsInputTop || menuNavigator == null) return;
             menuNavigator.ConfirmSelection();
         }
 
-        void ContinuePlay()
+        private void ContinuePlay()
         {
-
+            // Reserved for save-data continuation.
         }
 
-        void StartNewGame()
+        private void StartNewGame()
         {
-            if (button_Start) button_Start.interactable = false;
-
-            EnterGameplay().Forget();
+            if (_transitionRequested || GameContext == null) return;
+            StartGameFlowAsync(GameContext.LifetimeToken).Forget();
         }
 
-        void Settings()
+        private async UniTaskVoid StartGameFlowAsync(CancellationToken cancellationToken)
         {
-            if (!uiService.TryGetWindow(UIWindowName.Settings, out _))
-                uiService.OpenAsync(UIWindowName.Settings).Forget();
+            _transitionRequested = true;
+            if (button_Start != null) button_Start.interactable = false;
+
+            try
+            {
+                await GameContext.Flow.StartGameAsync(cancellationToken: cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                // Scene left or application shutting down.
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning($"{DEBUG_FLAG} StartGame failed: {exception.Message}");
+            }
+            finally
+            {
+                _transitionRequested = false;
+                if (button_Start != null) button_Start.interactable = true;
+            }
         }
 
-        void Language()
+        private void Settings()
+        {
+            OpenChildAsync(UIWindowName.Settings, cancellationToken: LifetimeTokenSafe()).Forget();
+        }
+
+        private void Tutorial()
+        {
+            OpenChildAsync(UIWindowName.Tutorial, cancellationToken: LifetimeTokenSafe()).Forget();
+        }
+
+        private void Credits()
+        {
+            OpenChildAsync(UIWindowName.Credits, cancellationToken: LifetimeTokenSafe()).Forget();
+        }
+
+        private void Language()
         {
             ChangeLanguageNext();
         }
 
-        void Tutorial()
+        private void ExitGame()
         {
-            if (!uiService.TryGetWindow(UIWindowName.Tutorial, out _))
-                uiService.OpenAsync(UIWindowName.Tutorial).Forget();
-        }
-
-        void Credits()
-        {
-            if (!uiService.TryGetWindow(UIWindowName.Credits, out _))
-                uiService.OpenAsync(UIWindowName.Credits).Forget();
-        }
-
-        void ExitGame()
-        {
-            string windowName = UIWindowName.TwoStepConfirmationOverlayMenu;
-            if (!uiService.TryGetWindow(windowName, out _))
-            {
-                OpenExitConfirmationAsync(windowName).Forget();
-            }
-        }
-
-        private async UniTaskVoid OpenExitConfirmationAsync(string windowName)
-        {
-            UIWindow window = await uiService.OpenAsync(windowName);
-            if (window is not UIWindowTwoStepConfirmation confirmationWindow)
-            {
-                return;
-            }
-
-            OnUnfucused(button_ExitGame?.transform);
-            string two_confirm_window_name = windowName;
-            confirmationWindow.Initialize(
-                ContentLocalizationKey: "TS_QUIT_GAME_CONFIRM",
-                InConfirmAction: QuitGame,
-                InCancelAction: () =>
-                {
-                    uiService.CloseAsync(two_confirm_window_name).Forget();
-                    OnFocused(button_ExitGame?.transform);
-                });
-        }
-
-        private void ChangeLanguageBack()
-        {
-            int newIndex = localizationService.CycleToPreviousLanguage();
-            deviceSettingsService.UpdateSettings((ref DeviceSettings settings) =>
-            {
-                var localizationData = settings.Localization;
-                localizationData.LanguageIndex = newIndex;
-                settings.SetLocalization(localizationData);
-            });
-            deviceSettingsService.SaveSettings();
-        }
-
-        private void ChangeLanguageNext()
-        {
-            int newIndex = localizationService.CycleToNextLanguage();
-            deviceSettingsService.UpdateSettings((ref DeviceSettings settings) =>
-            {
-                var localizationData = settings.Localization;
-                localizationData.LanguageIndex = newIndex;
-                settings.SetLocalization(localizationData);
-            });
-            deviceSettingsService.SaveSettings();
-        }
-
-        private void UpdateLanguageDisplay()
-        {
-            Text_LanguageDisplay?.SetText(localizationService.GetCurrentLanguageDisplayName());
-        }
-
-        private async UniTask EnterGameplay()
-        {
-            var pkg = assetModule.GetPackage(AssetPackageName.DefaultPackage);
-            AssetManagementSceneIdentifier sceneIdentifier = new AssetManagementSceneIdentifier(
-                pkg.AsSceneLoader(),
-                ScenePath.Gameplay.GameplayMain,
-                LoadSceneMode.Additive,
-                true,
-                GameJamAssetRuntimeLabels.Buckets.Scene.Gameplay);
-            AssetManagementSceneIdentifier sceneGridWipe = new AssetManagementSceneIdentifier(
-                pkg.AsSceneLoader(),
-                ScenePath.GridWipe,
-                LoadSceneMode.Additive,
-                true,
-                GameJamAssetRuntimeLabels.Buckets.Scene.Transition);
-
-            await GlobalSceneNavigator.Instance.Push(
-                scene: sceneIdentifier,
-                interruptOperation: GameJamAssetCacheRuntime.CreateSceneTransitionOperation(pkg),
-                transitionDirector: new GridWipeTransitionDirector(
-                    sceneIdentifier: sceneGridWipe,
-                    data: new GridWipeTransitionData(
-                        enterDuration: 0.5f,
-                        exitDuration: 0.5f,
-                        loadingDelay: 1f,
-                        enterPattern: GridWipePattern.LeftToRight,
-                        exitPattern: GridWipePattern.Random,
-                        enterAnim: GridWipeTileAnim.Shrink,
-                        exitAnim: GridWipeTileAnim.ShrinkAndFade))
-            );
+            if (GameContext == null) return;
+            OnUnfocused(button_ExitGame != null ? button_ExitGame.transform : null);
+            GameContext.UI.OpenConfirmationAsync(
+                new ConfirmationRequest(
+                    "TS_QUIT_GAME_CONFIRM",
+                    QuitGame,
+                    onCancel: () => OnFocused(button_ExitGame != null ? button_ExitGame.transform : null)),
+                UIWindowName.TwoStepConfirmationOverlayMenu,
+                LifetimeTokenSafe()).Forget();
         }
 
         private void QuitGame()
         {
-#if UNITY_EDITOR
-            UnityEditor.EditorApplication.isPlaying = false;
-#else
-            Application.Quit();
-#endif
+            if (GameContext != null)
+                GameContext.Flow.RequestQuitAsync(CancellationToken.None).Forget();
         }
 
-        #region MenuNavigator
-        void OnFocused(Transform targetTF)
+        private void ChangeLanguageBack()
         {
-            var uiEffect = targetTF.GetComponent<UIEffect>();
-            if (uiEffect != null)
+            if (_localizationService == null || _deviceSettingsService == null) return;
+            int newIndex = _localizationService.CycleToPreviousLanguage();
+            _deviceSettingsService.UpdateSettings((ref DeviceSettings settings) =>
             {
-                uiEffect.shadowFade = 0.6f;
-            }
+                var data = settings.Localization;
+                data.LanguageIndex = newIndex;
+                settings.SetLocalization(data);
+            });
+            _deviceSettingsService.SaveSettings();
         }
 
-        void OnUnfucused(Transform targetTF)
+        private void ChangeLanguageNext()
         {
-            var uiEffect = targetTF.GetComponent<UIEffect>();
-            if (uiEffect != null)
+            if (_localizationService == null || _deviceSettingsService == null) return;
+            int newIndex = _localizationService.CycleToNextLanguage();
+            _deviceSettingsService.UpdateSettings((ref DeviceSettings settings) =>
             {
-                uiEffect.shadowFade = 0f;
-            }
+                var data = settings.Localization;
+                data.LanguageIndex = newIndex;
+                settings.SetLocalization(data);
+            });
+            _deviceSettingsService.SaveSettings();
         }
-        #endregion
+
+        private void UpdateLanguageDisplay()
+        {
+            if (Text_LanguageDisplay != null && _localizationService != null)
+                Text_LanguageDisplay.SetText(_localizationService.GetCurrentLanguageDisplayName());
+        }
+
+        private CancellationToken LifetimeTokenSafe()
+        {
+            return GameContext != null ? GameContext.LifetimeToken : CancellationToken.None;
+        }
+
+        private void OnFocused(Transform targetTF)
+        {
+            if (targetTF == null) return;
+            var uiEffect = targetTF.GetComponent<UIEffect>();
+            if (uiEffect != null) uiEffect.shadowFade = 0.6f;
+        }
+
+        private void OnUnfocused(Transform targetTF)
+        {
+            if (targetTF == null) return;
+            var uiEffect = targetTF.GetComponent<UIEffect>();
+            if (uiEffect != null) uiEffect.shadowFade = 0f;
+        }
     }
 }

@@ -8,21 +8,13 @@ using UnityEngine.UI;
 namespace GameJam.Scene
 {
     /// <summary>
-    /// Lives on the root of the additively loaded GridWipe transition scene.
+    /// Visual behaviour on the GridWipe overlay prefab, instantiated once under the persistent
+    /// "[SceneTransitions]" root and driven by GameSceneTransitionPresenter (not an additive scene).
+    /// Its Canvas sortingOrder is applied by the presenter from GameBootstrapConfig.TransitionSortingOrder.
     /// Cover = Progress 1 -> 0 (tiles fill the screen), Reveal = 0 -> 1 (tiles clear away).
     /// </summary>
     public sealed class GridWipeTransitionBehaviour : MonoBehaviour
     {
-        /// <summary>
-        /// Overlay ordering contract with UIFramework.prefab (Screen Space - Overlay, sortingOrder 0):
-        /// - Above the game UI root Canvas (sortingOrder 0); layer order inside UIFramework follows
-        ///   UIRoot hierarchy order and window Priority rather than numeric sorting slots.
-        /// - Below other transition scenes (10000) and the debug canvases (DebugSheetCanvas 10001,
-        ///   IngameDebugConsole 10002). This Canvas is also ScreenSpaceOverlay, so it still draws
-        ///   after WorldSpace and ScreenSpaceCamera UI.
-        /// </summary>
-        public const int TransitionOverlayOrder = 8500;
-
         [SerializeField] private UGUIGridWipeEffect _effect;
         [SerializeField] private GameObject _progressRoot;
         [SerializeField] private TMP_Text _progressText;
@@ -33,10 +25,6 @@ namespace GameJam.Scene
 
         private void Awake()
         {
-            // Single source of truth: the prefab value is only an editor preview.
-            Canvas canvas = GetComponentInChildren<Canvas>(true);
-            if (canvas != null) canvas.sortingOrder = TransitionOverlayOrder;
-
             if (_effect == null) _effect = GetComponentInChildren<UGUIGridWipeEffect>(true);
             if (_effect != null) _effect.Progress = 1f; // fully cleared, nothing covering the screen
             ShowProgress(false);

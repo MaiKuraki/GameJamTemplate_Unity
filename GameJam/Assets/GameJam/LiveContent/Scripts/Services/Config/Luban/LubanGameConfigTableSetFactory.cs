@@ -7,8 +7,7 @@ using GameJam.GameConfig.Test;
 namespace GameJam.Services.Config.Luban
 {
     /// <summary>
-    /// Builds an immutable <see cref="DataTableCatalog"/> from Luban-generated tables.
-    /// Frame-owned catalog replaces the old project-level registry/scope wrappers.
+    /// Builds immutable <see cref="DataTableCatalog"/> instances from Luban-generated tables and asset load contexts.
     /// </summary>
     internal static class LubanGameConfigTableSetFactory
     {

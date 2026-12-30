@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using CycloneGames.InputSystem.Runtime;
 using GameJam.Services.Platform;
-using CycloneGames.Utility.Runtime;
 using Cysharp.Threading.Tasks;
 using GameJam.Service;
 using UnityEngine;
@@ -14,8 +13,8 @@ namespace GameJam.UI
     {
         private const string DEBUG_FLAG = "[GraphicsSettingsPage]";
 
-        DeviceSettingsService deviceSettingsService => Singleton<DeviceSettingsService>.Instance;
-        IGraphicsSettingService graphicsSettingService => Singleton<GraphicsSettingService>.Instance;
+        DeviceSettingsService deviceSettingsService => GameWindowContextResolver.Resolve(this)?.DeviceSettings;
+        IGraphicsSettingService graphicsSettingService => GameWindowContextResolver.Resolve(this)?.GraphicsSettings;
 
         [SerializeField] private MenuNavigatorVertical menuNavigator;
         [SerializeField] private Transform TF_SelectableMenuIndicator;
@@ -66,6 +65,7 @@ namespace GameJam.UI
 
         public UniTask InitializeOptionsSwitcher(IInputPlayer inputPlayer)
         {
+            if (deviceSettingsService == null || qualitySwitcher == null || vSyncSwitcher == null || menuNavigator == null) return UniTask.CompletedTask;
             _cachedInputPlayer = inputPlayer;
             qualitySwitcher.InitializeSwitcher(
                 QualityLocalizations,
@@ -93,6 +93,7 @@ namespace GameJam.UI
 
         void SetQualityDown()
         {
+            if (deviceSettingsService == null || graphicsSettingService == null) return;
             // Use SelectionSwitcher.CurrentIndex which respects allowLooping setting
             int targetIndex = qualitySwitcher.CurrentIndex;
 
@@ -112,6 +113,7 @@ namespace GameJam.UI
 
         void SetQualityUp()
         {
+            if (deviceSettingsService == null || graphicsSettingService == null) return;
             // Use SelectionSwitcher.CurrentIndex which respects allowLooping setting
             int targetIndex = qualitySwitcher.CurrentIndex;
 
@@ -131,6 +133,7 @@ namespace GameJam.UI
 
         void SetVSyncDown()
         {
+            if (deviceSettingsService == null || graphicsSettingService == null) return;
             // Use SelectionSwitcher.CurrentIndex which respects allowLooping setting
             int targetIndex = vSyncSwitcher.CurrentIndex;
 
@@ -150,6 +153,7 @@ namespace GameJam.UI
 
         void SetVSyncUp()
         {
+            if (deviceSettingsService == null || graphicsSettingService == null) return;
             // Use SelectionSwitcher.CurrentIndex which respects allowLooping setting
             int targetIndex = vSyncSwitcher.CurrentIndex;
 

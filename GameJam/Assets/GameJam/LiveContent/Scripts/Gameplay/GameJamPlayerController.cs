@@ -1,7 +1,6 @@
 using CycloneGames.GameplayFramework.Runtime;
 using CycloneGames.InputSystem.Runtime;
 using CycloneGames.UIFramework.Runtime;
-using CycloneGames.Utility.Runtime;
 using GameJam.Input.Generated;
 using GameJam.UI;
 using R3;
@@ -15,8 +14,8 @@ namespace GameJam.Gameplay
     {
         private const string DEBUG_FLAG = "[GameJamPlayerController]";
 
-        IUIService uiService => Singleton<GameJam.HotUpdate.GameInstance>.Instance.UIService;
-        InputManager inputManager => Singleton<GameJam.HotUpdate.GameInstance>.Instance.Input;
+        GameJam.Runtime.IGameContext RuntimeContext => GameJam.Runtime.GameRuntimeBridge.Current;
+        InputManager inputManager => RuntimeContext != null ? RuntimeContext.Input : null;
 
         private IInputPlayer cachedInputPlayer;
         private InputContext PCContext;
@@ -26,9 +25,9 @@ namespace GameJam.Gameplay
         {
             base.Awake();
 
-            cachedInputPlayer = inputManager.GetInputPlayer(0);
-
-            BindInput();
+            InputManager manager = inputManager;
+            cachedInputPlayer = manager != null ? manager.GetInputPlayer(0) : null;
+            if (cachedInputPlayer != null) BindInput();
         }
 
         private void BindInput()
@@ -47,10 +46,25 @@ namespace GameJam.Gameplay
 
         private void TriggerGameplayMenu()
         {
-            //  TODO: may pause game
+            var ui = RuntimeContext != null ? RuntimeContext.UI : null;
+            if (ui != null && !ui.TryGetWindow(UIWindowName.InGameMenu, out _))
+                ui.OpenAsync(UIWindowName.InGameMenu, null, UIWindowName.HUD).Forget();
+        }
 
-            if (!uiService.TryGetWindow(UIWindowName.InGameMenu, out _))
-                uiService.OpenAsync(UIWindowName.InGameMenu).Forget();
+        protected new void OnDestroy()
+        {
+            try
+            {
+                PCContextLease?.Dispose();
+                PCContextLease = null;
+                PCContext = null;
+            }
+            finally
+            {
+                // PlayerController.OnDestroy is non-virtual; explicitly invoke base cleanup so GameMode,
+                // LocalPlayer, CameraContext, CameraManager and SpectatorPawn teardown is never skipped.
+                base.OnDestroy();
+            }
         }
     }
 }

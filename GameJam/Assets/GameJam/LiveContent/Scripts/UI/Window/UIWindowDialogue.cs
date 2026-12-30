@@ -17,7 +17,7 @@ namespace GameJam.UI
     /// <summary>
     /// Dialogue window with separate Load/Start workflow and automatic resource management.
     /// </summary>
-    public class UIWindowDialogue : UIWindow
+    public class UIWindowDialogue : UIWindow, IGameWindowInitializer
     {
         private const string DEBUG_FLAG = "[UIWindowDialogue]";
         private const int StopTimeoutMs = 1500;
@@ -30,12 +30,14 @@ namespace GameJam.UI
         // stops responding.
         [SerializeField] private bool closeOnDialogueComplete = true;
 
-        IUIService uiService => Singleton<GameJam.HotUpdate.GameInstance>.Instance.UIService;
+        public GameJam.Runtime.IGameContext GameContext { get; private set; }
 
-        private InputManager _inputManager;
-        private IAssetModule _assetModule;
-        private InputManager InputManagerInstance => _inputManager ??= Singleton<GameJam.HotUpdate.GameInstance>.Instance.Input;
-        private IAssetModule AssetModuleInstance => _assetModule ??= Singleton<AddressablesModule>.Instance;
+        public void Initialize(GameJam.Runtime.IGameContext context, WindowOpenInfo openInfo)
+        {
+            GameContext = context;
+        }
+
+        IUIService uiService => GameContext != null ? GameContext.UIService : null;
 
         private bool _isDialogueActive;
         private readonly SemaphoreSlim _dialogueSemaphore = new(1, 1);
@@ -63,13 +65,15 @@ namespace GameJam.UI
             CancelCurrentDialogue();
             UnloadDialogue(); // Ensure assets are released on destroy
             _dialogueSemaphore.Dispose();
+            GameContext = null;
             base.OnDestroy();
         }
 
         protected override void OnOpened()
         {
             base.OnOpened();
-            InputManagerInstance.GetInputPlayer(0)?.UnblockInput();
+            // Input blocking is owned by window input contexts and SceneFlow transition presenter scopes.
+            // Never call UnblockInput here: it would release a block owned by another component.
         }
 
         #endregion
@@ -92,7 +96,12 @@ namespace GameJam.UI
 
             try
             {
-                var pkg = AssetModuleInstance.GetPackage(GameJam.AOT.AssetPackageName.DefaultPackage);
+                var pkg = GameContext != null ? GameContext.AssetPackage : null;
+                if (pkg == null)
+                {
+                    onLoaded?.Invoke(false);
+                    return false;
+                }
                 var cancellationToken = this.GetCancellationTokenOnDestroy();
                 IAssetHandle<YarnProject> handle = null;
                 try

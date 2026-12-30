@@ -12,7 +12,7 @@ namespace GameJam.Input
     /// Loads prompt icons through the project asset package. Callers await <see cref="EnsureAsync"/>, which caches
     /// the sprite and releases the handle with the caller token, so no event or teardown hook is required.
     /// </summary>
-    public sealed class GameJamPromptIconProvider : IInputPromptIconProvider
+    public sealed class GameJamPromptIconProvider : IInputPromptIconProvider, IDisposable
     {
         private readonly IAssetPackage _package;
         private readonly Dictionary<string, Sprite> _icons = new Dictionary<string, Sprite>(StringComparer.Ordinal);
@@ -115,6 +115,11 @@ namespace GameJam.Input
             foreach (KeyValuePair<string, IAssetHandle<Sprite>> pair in _handles) pair.Value.Dispose();
             _handles.Clear();
             _icons.Clear();
+        }
+
+        public void Dispose()
+        {
+            Clear();
         }
     }
 }
