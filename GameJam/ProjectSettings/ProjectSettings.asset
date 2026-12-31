@@ -870,22 +870,22 @@ PlayerSettings:
   webEnableSubmoduleStrippingCompatibility: 0
   scriptingDefineSymbols:
     Android: ENABLE_CHEAT
-    EmbeddedLinux: TND_URP
-    GameCoreScarlett: TND_URP
-    GameCoreXboxOne: TND_URP
-    Kepler: TND_URP
-    Nintendo Switch: TND_URP
-    Nintendo Switch 2: TND_URP
-    PS4: TND_URP
-    PS5: TND_URP
-    QNX: TND_URP
+    EmbeddedLinux: 
+    GameCoreScarlett: 
+    GameCoreXboxOne: 
+    Kepler: 
+    Nintendo Switch: 
+    Nintendo Switch 2: 
+    PS4: 
+    PS5: 
+    QNX: 
     Standalone: ENABLE_CHEAT
-    VisionOS: TND_URP
+    VisionOS: 
     WebGL: com.GameJamTeam.CIGAGameJam2026
-    Windows Store Apps: TND_URP
-    XboxOne: TND_URP
+    Windows Store Apps: 
+    XboxOne: 
     iPhone: com.GameJamTeam.CIGAGameJam2026
-    tvOS: TND_URP
+    tvOS: 
   additionalCompilerArguments: {}
   platformArchitecture: {}
   scriptingBackend:
