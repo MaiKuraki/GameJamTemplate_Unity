@@ -857,7 +857,8 @@ MonoBehaviour:
   popupVisibility: 1
   popupVisibilityLogFilter: 4
   startMinimized: 1
-  visibilityTriggers: []
+  visibilityTriggers:
+  - rid: 8903533619795722240
   enableSearchbar: 1
   topSearchbarMinWidth: 360
   copyAllLogsOnResizeButtonClick: 0
@@ -919,7 +920,11 @@ MonoBehaviour:
   recycledListView: {fileID: 11453682}
   references:
     version: 2
-    RefIds: []
+    RefIds:
+    - rid: 8903533619795722240
+      type: {class: ToggleConsoleWithKey, ns: IngameDebugConsole, asm: IngameDebugConsole.Runtime}
+      data:
+        key: 96
 --- !u!114 &114573443145823088
 MonoBehaviour:
   m_ObjectHideFlags: 0

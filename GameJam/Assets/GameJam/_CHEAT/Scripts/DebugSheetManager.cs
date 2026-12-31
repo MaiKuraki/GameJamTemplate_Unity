@@ -127,21 +127,38 @@ namespace GameJam.Cheat.Runtime
 
 #if UNITY_EDITOR
         private CycloneGames.Logging.Pipeline.LogPipeline _editorLogPipeline;
-        private CycloneGames.Logging.Pipeline.ILogSink _editorLogBridgeSink;
+        private IngameDebugConsoleLogBridgeSink _editorLogBridgeSink;
 
         /// <summary>
-        /// In Editor, CycloneGames.Logging writes straight into Unity's internal Console (for double-click source
-        /// links) and bypasses Application.logMessageReceivedThreaded. Mirror those events into IngameDebugConsole
-        /// (and the DebugSheet In-Game Console page) via a public ILogSink without touching Unity Console twice.
-        /// Player builds already receive logs through Debug.LogFormat and do not register this bridge.
+        /// Mirrors Editor-internal Console entries into IngameDebugConsole. Logs that fall back to
+        /// Debug.LogFormat already reach the console via Application.logMessageReceivedThreaded.
+        /// Player builds do not register this bridge.
         /// </summary>
         private void AttachEditorLogBridge()
         {
-            if (_editorLogBridgeSink != null) return;
-            if (!(CycloneGames.Logging.LogRuntime.Writer is CycloneGames.Logging.Pipeline.LogPipeline pipeline)) return;
+            if (_editorLogBridgeSink != null)
+            {
+                return;
+            }
 
-            var sink = new IngameDebugConsoleLogBridgeSink();
-            var result = pipeline.RegisterSink(sink, CycloneGames.Logging.Pipeline.LogSinkRegistrationMode.UniqueExactType);
+            DebugLogManager manager = FindDebugLogManager();
+            if (manager == null)
+            {
+                Debug.LogWarning("[DebugSheetManager] DebugLogManager is missing; Editor log bridge was not attached.");
+                return;
+            }
+
+            if (!IngameDebugConsoleLogBridgeSink.TryResolveOwnedPipeline(
+                    out CycloneGames.Logging.Pipeline.LogPipeline pipeline))
+            {
+                Debug.LogWarning("[DebugSheetManager] Owned log pipeline is unavailable; Editor log bridge was not attached.");
+                return;
+            }
+
+            var sink = new IngameDebugConsoleLogBridgeSink(manager);
+            CycloneGames.Logging.Pipeline.LogSinkRegistrationResult result = pipeline.RegisterSink(
+                sink,
+                CycloneGames.Logging.Pipeline.LogSinkRegistrationMode.UniqueExactType);
             if (result.PipelineOwnsSink)
             {
                 _editorLogPipeline = pipeline;
@@ -150,19 +167,34 @@ namespace GameJam.Cheat.Runtime
             else
             {
                 sink.Dispose();
+                Debug.LogWarning("[DebugSheetManager] Editor log bridge registration was rejected: " + result.Status);
             }
         }
 
         private void DetachEditorLogBridge()
         {
-            if (_editorLogBridgeSink == null) return;
-            if (_editorLogPipeline != null)
-            {
-                try { _editorLogPipeline.RemoveSink(_editorLogBridgeSink); } catch { }
-                _editorLogPipeline = null;
-            }
-            _editorLogBridgeSink.Dispose();
+            CycloneGames.Logging.Pipeline.LogPipeline pipeline = _editorLogPipeline;
+            IngameDebugConsoleLogBridgeSink sink = _editorLogBridgeSink;
+            _editorLogPipeline = null;
             _editorLogBridgeSink = null;
+            if (sink == null)
+            {
+                return;
+            }
+
+            if (pipeline != null)
+            {
+                try
+                {
+                    pipeline.RemoveSink(sink);
+                }
+                catch (Exception exception) when (!(exception is OutOfMemoryException))
+                {
+                    // Fall through to idempotent disposal.
+                }
+            }
+
+            sink.Dispose();
         }
 #endif
 

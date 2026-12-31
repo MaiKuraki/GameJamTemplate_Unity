@@ -1,0 +1,6 @@
+<linker>
+  <assembly fullname="IngameDebugConsole.Runtime">
+    <type fullname="IngameDebugConsole.IConsoleVisibilityTrigger" preserve="all" />
+    <type fullname="IngameDebugConsole.ToggleConsoleWithKey" preserve="all" />
+  </assembly>
+</linker>
