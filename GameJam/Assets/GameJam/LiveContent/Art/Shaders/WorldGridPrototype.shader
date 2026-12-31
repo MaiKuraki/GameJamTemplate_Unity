@@ -8,7 +8,7 @@
 // Performance / batching:
 //   - Default path = dominant-axis projection, ONE texture fetch per pixel.
 //   - _TRIPLANAR keyword   = 3 fetches + blend, for rotated / angled surfaces.
-//   - _LIGHTING keyword    = cheap main-light lambert + SH ambient (no shadows).
+//   - _LIGHTING keyword    = main-light lambert with shadow attenuation + SH ambient.
 //   - All material values live in ONE UnityPerMaterial CBUFFER, identical in
 //     every pass, so URP SRP Batcher can batch objects per material.
 //   - GPU instancing enabled; fog enabled; no additional-light loop.
@@ -30,7 +30,7 @@
 //                     ON  = 3 samples blended by normal, for slopes and curved surfaces.
 //   _BlendSharpness   Only active when _Triplanar is ON. Low = smooth but ghosting,
 //                     high = crisp grid but harder transitions. Recommended 4-8.
-//   _Lighting         Adds cheap main light + ambient shading. OFF = flat prototype look.
+//   _Lighting         Adds main light with shadow attenuation + ambient shading. OFF = flat prototype look.
 Shader "WorldGrid/Prototype"
 {
     Properties
@@ -47,7 +47,7 @@ Shader "WorldGrid/Prototype"
         [Header(Advanced)]
         [Toggle(_TRIPLANAR)] _Triplanar ("Triplanar (3 taps)", Float) = 0
         _BlendSharpness ("Triplanar Sharpness", Range(1, 8)) = 4
-        [Toggle(_LIGHTING)] _Lighting ("Receive Lighting", Float) = 0
+        [Toggle(_LIGHTING)] _Lighting ("Receive Lighting & Shadows", Float) = 0
     }
 
     SubShader
@@ -80,10 +80,12 @@ Shader "WorldGrid/Prototype"
             #pragma shader_feature_local _LIGHTING
             #pragma multi_compile_instancing
             #pragma multi_compile_fog
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #if defined(_LIGHTING)
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
             #endif
 
             TEXTURE2D(_MainTex);
@@ -113,6 +115,9 @@ Shader "WorldGrid/Prototype"
                 float3 positionWS : TEXCOORD0;
                 half3 normalWS : TEXCOORD1;
                 half fogFactor : TEXCOORD2;
+            #if defined(_LIGHTING) && defined(REQUIRES_VERTEX_SHADOW_COORD_INTERPOLATOR)
+                float4 shadowCoord : TEXCOORD3;
+            #endif
                 UNITY_VERTEX_OUTPUT_STEREO
             };
 
@@ -127,6 +132,9 @@ Shader "WorldGrid/Prototype"
                 OUT.positionWS = positionInputs.positionWS;
                 OUT.normalWS = TransformObjectToWorldNormal(IN.normalOS);
                 OUT.fogFactor = ComputeFogFactor(positionInputs.positionCS.z);
+            #if defined(_LIGHTING) && defined(REQUIRES_VERTEX_SHADOW_COORD_INTERPOLATOR)
+                OUT.shadowCoord = GetShadowCoord(positionInputs);
+            #endif
                 return OUT;
             }
 
@@ -163,12 +171,21 @@ Shader "WorldGrid/Prototype"
                 half4 color = texel * _Tint;
 
                 #if defined(_LIGHTING)
-                    // Cheap lighting: main directional light + SH ambient.
-                    // No shadow sampling on purpose - keeps the mobile path lean.
-                    Light mainLight = GetMainLight();
+                    // Shadow coord follows URP Lit: per-pixel cascade lookup on most platforms (interpolating
+                    // cascade-specific coords across large floor quads corrupts coordinates across splits).
+                    #if defined(REQUIRES_VERTEX_SHADOW_COORD_INTERPOLATOR)
+                        float4 shadowCoord = IN.shadowCoord;
+                    #elif defined(MAIN_LIGHT_CALCULATE_SHADOWS)
+                        float4 shadowCoord = TransformWorldToShadowCoord(IN.positionWS);
+                    #else
+                        float4 shadowCoord = float4(0, 0, 0, 0);
+                    #endif
+
+                    // Main directional light with shadow attenuation (incl. distance fade) + SH ambient.
+                    Light mainLight = GetMainLight(shadowCoord, IN.positionWS, half4(1, 0, 0, 0));
                     half ndl = saturate(dot(normalWS, mainLight.direction));
                     half3 ambient = SampleSH(normalWS);
-                    color.rgb *= ambient + mainLight.color * ndl;
+                    color.rgb *= ambient + mainLight.color * ndl * mainLight.shadowAttenuation;
                 #endif
 
                 color.rgb = MixFog(color.rgb, IN.fogFactor);
