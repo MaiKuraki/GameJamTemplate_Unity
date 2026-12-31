@@ -61,9 +61,7 @@ namespace GameJam.Scene
             if (_worldHost == null)
                 throw new InvalidOperationException($"No GameplayWorldHost found in StreamingScene '{scene.name}'.");
 
-            LightingManager lighting = SceneObjectQuery.FindInSubScenes<LightingManager>(SubSceneLeases, includeInactive: true)
-                ?? SceneObjectQuery.FindInScene<LightingManager>(scene, includeInactive: true);
-            if (lighting != null) lighting.ApplyLightingSettings();
+            // Lighting preset is applied once under cover by StreamingSceneLifecycleBase via LightingService.
 
             CancellationToken sceneToken = SceneLifetimeToken;
 
@@ -142,8 +140,7 @@ namespace GameJam.Scene
 
         protected override void OnSceneCleanupCompleted()
         {
-            // SubScenes (including lighting) are unloaded before this hook runs.
-            LightingManager.ResetToDefaults();
+            // SubScenes (including lighting) are unloaded and scene lighting cleared before this hook runs.
             _worldHost = null;
             _worldStarted = false;
             _moviePlaybackStarted = false;

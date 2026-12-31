@@ -7,6 +7,7 @@ using CycloneGames.UIFramework.Runtime;
 using GameJam.AssetManagement;
 using GameJam.Bridge;
 using GameJam.Input;
+using GameJam.Rendering;
 using GameJam.Scene;
 using GameJam.Service;
 using GameJam.Service.Media;
@@ -40,6 +41,7 @@ namespace GameJam.Runtime
         IGraphicsSettingService GraphicsSettings { get; }
         GameJamPromptIconProvider PromptIcons { get; }
         NotificationService Notifications { get; }
+        ILightingService Lighting { get; }
         IUnityVideoPlayer VideoPlayer { get; }
         Timeline MovieTimeline { get; }
 

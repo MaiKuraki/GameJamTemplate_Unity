@@ -24,7 +24,7 @@
 
 - 资源模块与默认资源包：私有 `AddressablesModule`、`DefaultPackage` 和缓存保留调度器 `AssetCacheRetentionScheduler` 由 `GameAssetPackageHost` 创建并持有。停机时先停止调度器，再执行 `package.DestroyAsync()` 销毁剩余资源句柄和流式场景句柄，最后执行 `module.DestroyAsync()`。
 - 常驻场景：`CycloneGames.PersistentScene` 由 `PersistentSceneProvider` 通过 `EnsureAsync` 创建并绑定 `SceneRootHost`，只在应用停机时通过 `ReleaseAsync` 释放。业务场景切换不会卸载它。
-- 常驻场景内的根对象：包括 `GameBootstrap` 自身、`[GameplayClock]` 时钟宿主、各基础根实例和 `[SceneTransitions]` 转场宿主，都通过 `SceneRootHost.TryRegister` 迁入常驻场景。销毁前先调用 `RootHost.TryUnregister` 解绑，再由各自的实例句柄或 `Object.Destroy` 销毁。
+- 常驻场景内的根对象：包括 `GameBootstrap` 自身、`[GameplayClock]` 时钟宿主、各基础根实例、`[SceneTransitions]` 转场宿主和 `[LightingService]` 光照宿主，都通过 `SceneRootHost.TryRegister` 迁入常驻场景。销毁前先调用 `RootHost.TryUnregister` 解绑，再由各自的实例句柄或 `Object.Destroy` 销毁。
 - 当前流式主场景租约：由 `SceneFlow` 持有。每次切换在提交阶段由 `SceneFlow` 卸载旧租约；应用停机末尾由 `package.DestroyAsync` 兜底释放剩余场景句柄。
 - 子场景租约：由所属 `StreamingSceneLifecycleBase` 内部的租约列表持有，在父场景卸载前按逆序卸载。
 - 场景级 UI 与资源作用域：每次流式场景激活时，由 `StreamingSceneLifecycleBase` 创建独立的 `UIScope` 和 `AssetScope`，在场景退出清理阶段统一关闭和释放。
@@ -49,7 +49,7 @@
    2. `DeviceSettingsService`（初始化并读取设置文件）与 `GraphicsSettingService`（应用画质、分辨率和帧率设置）；
    3. `GameConfigService.InitializeGlobalAsync`（加载全局 Luban 表）与 `LocalizationService`（初始化并恢复语言）；
    4. `InputManager`（读取 `StreamingAssets/Settings/input_config.yaml` 并执行 `JoinSinglePlayer(0)`）与 `GameJamPromptIconProvider`；
-   5. 应用级资源作用域 `AppAssets`，并调用 `GameRuntimeBridge.Attach(this)` 挂载上下文桥；
+   5. 应用级资源作用域 `AppAssets`，通过 `await LightingService.CreateAsync(...)` 创建全局光照服务，并调用 `GameRuntimeBridge.Attach(this)` 挂载上下文桥；
    6. `GameFoundationHost.InitializeAsync`：按拓扑顺序实例化 `FoundationEntries` 并全部注册进常驻场景（见 [9.1 常驻基础根](#91-常驻基础根)）；
    7. 创建 `GameUIService`（绑定 `UIRoot`、窗口资源 Provider、`UINavigationService` 和上下文 Binder），创建 `NotificationService`、获取 `VideoPlayer`（`UnityVideoProvider`）并创建应用级 `Timeline`；
    8. 创建 `GameFlowService` 与 `GameSceneTransitionPresenter`，预实例化 Simple 和 GridWipe 两个转场遮罩并保持隐藏，然后通过 `PresenterBinder.Bind` 绑定转场 Presenter；
@@ -128,21 +128,23 @@ Unity 的 `SceneManager.SetActiveScene` 在传入的场景已经是 Active Scene
   1. 创建本次激活的 `SceneLifetimeToken`（链接应用 `LifetimeToken`，场景退出时取消）、`UIScope`（`ScopeID` 为 `SceneID`）和场景资源作用域 `AssetScope`（bucket 为 `"Scene." + SceneID`）。
   2. 按路由 `subSceneIDs` 顺序通过 `Context.SceneLeases.LoadAsync` 加载各子场景租约并保存到内部列表。加载子场景不修改 Active Scene，进度按 `0.05` 到 `0.4` 上报。
   3. 通过 `AssetScope.LoadAsync` 预加载路由 `preloadLocations` 中列出的资源地址，预加载完成后上报进度 `0.5`。
-  4. 调用子类钩子 `OnInitializeSceneAsync(ISceneLease lease, CancellationToken cancellationToken)`，传入的令牌为 `SceneLifetimeToken`。场景主窗口在这里通过 `UIScope.OpenAsync` 打开，场景玩法对象（如 `World`）在这里启动。完成后上报进度 `1.0`。
-  5. 上述任一步抛出异常时，捕获块会先执行 `CleanupCoreAsync()` 清理已加载的部分资源，然后原样重新抛出异常交给 `SceneFlow` 进入恢复流程。
+  4. 调用 `ApplySceneLightingAsync(SceneLifetimeToken)`：在 `OnInitializeSceneAsync` 之前、转场遮罩下按先子场景后主场景（`OwnerScene`）的顺序查找第一个 `SceneLightingContext`。若存在且 `PresetRef.IsValid` 为 `true`，调用 `Context.Lighting.SetScenePresetAsync(lightingContext.PresetRef, this, lightingContext.BlendDurationSeconds, cancellationToken)` 应用光照预设。
+  5. 调用子类钩子 `OnInitializeSceneAsync(ISceneLease lease, CancellationToken cancellationToken)`，传入的令牌为 `SceneLifetimeToken`。场景主窗口在这里通过 `UIScope.OpenAsync` 打开，场景玩法对象（如 `World`）在这里启动。完成后上报进度 `1.0`。
+  6. 上述任一步抛出异常时，捕获块会先执行 `CleanupCoreAsync()` 清理已加载的部分资源，然后原样重新抛出异常交给 `SceneFlow` 进入恢复流程。
 - `OnEnterAsync`（遮罩揭开后执行）：调用子类钩子 `OnEnterSceneAsync(lease, SceneLifetimeToken)`。
 - `OnExitAsync`（主场景卸载前执行）：调用 `CleanupCoreAsync()`。
 - `OnFinalizeAsync`（主场景卸载后执行，也在初始化中途失败的恢复路径中执行）：再次调用 `CleanupCoreAsync()`。该方法按阶段做幂等保护，重复调用无副作用。
 
-### 4.5 场景清理的五个阶段
+### 4.5 场景清理的六个阶段
 
-`CleanupCoreAsync` 按以下 5 个阶段顺序执行。每个阶段用独立的布尔标记保证只执行一次；每个阶段的异常会被单独捕获并记录日志，不会中断后续阶段。释放字段和集合时采用“先取出引用并置空，再执行释放”的方式，防止并发或重入导致对同一租约二次卸载：
+`CleanupCoreAsync` 按以下 6 个阶段顺序执行。每个阶段用独立的布尔标记保证只执行一次；每个阶段的异常会被单独捕获并记录日志，不会中断后续阶段。释放字段和集合时采用“先取出引用并置空，再执行释放”的方式，防止并发或重入导致对同一租约二次卸载：
 
-1. 取消 `SceneLifetimeToken` 并调用子类钩子 `OnExitSceneAsync(OwnerScene, CancellationToken.None)`。这里只放非窗口业务清理（以及需要立即停止解码和音频的媒体窗口）。例如 `GameplaySceneLifecycle` 在这一步唤醒对话等待并标记退出、调用 `GameplayTime.ResetAll()` 恢复 `timeScale`、关闭开场电影以停止播放、停止 Yarn 对话并停止 `World`，场景菜单和 HUD 等窗口全部由第 2 阶段的 `UIScope` 统一关闭。`TitleSceneLifecycle` 因为窗口全部由 `UIScope` 管理，没有重写 `OnExitSceneAsync`。
-2. 先从 `GameUIService` 解绑当前默认场景作用域（解绑后该场景尚未加载完成的迟到窗口会在完成时被 `GameUIService` 主动关闭），再对 `UIScope` 执行 `CloseAllAsync` 并 `Dispose`。`CloseAllAsync` 先对当前归属列表做快照并清空记录，再按打开逆序以 `Cascade` 关闭窗口及其子窗口；`Dispose` 重复执行关闭是幂等的。
-3. 按逆序卸载所有已加载的子场景租约。
-4. 调用 `AssetScope.Dispose()`，释放本场景预加载的资源句柄并清理该 bucket 下的闲置缓存。
-5. 调用子类钩子 `OnSceneCleanupCompleted()`。例如 `GameplaySceneLifecycle` 在这里调用 `LightingManager.ResetToDefaults()` 重置全局 `RenderSettings`（天空盒、太阳、雾和环境光），防止当前场景修改的全局光照参数残留到后续场景。
+1. 取消 `SceneLifetimeToken` 并调用子类钩子 `OnExitSceneAsync(OwnerScene, CancellationToken.None)`。这里只放非窗口业务清理（以及需要立即停止解码和音频的媒体窗口）。例如 `GameplaySceneLifecycle` 在这一步唤醒对话等待并标记退出、调用 `GameplayTime.ResetAll()` 恢复 `timeScale`、关闭开场电影以停止播放、停止 Yarn 对话并停止 `World`，场景菜单和 HUD 等窗口全部由第 3 阶段的 `UIScope` 统一关闭。`TitleSceneLifecycle` 因为窗口全部由 `UIScope` 管理，没有重写 `OnExitSceneAsync`。
+2. 调用 `Context.Lighting.ClearScenePresetAsync(this, 0f, CancellationToken.None)` 请求清除场景预设。`LightingService` 内部核对 owner 引用：仅当当前场景预设仍归该生命周期实例所有时才清除并过渡到有效光照；owner 不匹配时直接返回 `UniTask.CompletedTask`。
+3. 先从 `GameUIService` 解绑当前默认场景作用域（解绑后该场景尚未加载完成的迟到窗口会在完成时被 `GameUIService` 主动关闭），再对 `UIScope` 执行 `CloseAllAsync` 并 `Dispose`。`CloseAllAsync` 先对当前归属列表做快照并清空记录，再按打开逆序以 `Cascade` 关闭窗口及其子窗口；`Dispose` 重复执行关闭是幂等的。
+4. 按逆序卸载所有已加载的子场景租约（含灯光 SubScene）。
+5. 调用 `AssetScope.Dispose()`，释放本场景预加载的资源句柄并清理该 bucket 下的闲置缓存。
+6. 调用子类钩子 `OnSceneCleanupCompleted()`。例如 `GameplaySceneLifecycle` 在这里把 `_worldHost` 置空，并把 `_worldStarted`、`_moviePlaybackStarted` 置为 `false`；光照预设已在第 2 阶段请求清除。
 
 `OnExitSceneSync()` 和 `DisposeResourcesSync()` 用于停机阶段的非异步兜底清理。
 
@@ -150,6 +152,166 @@ Unity 的 `SceneManager.SetActiveScene` 在传入的场景已经是 Active Scene
 
 在一个流式场景中查找组件时，使用 `SceneObjectQuery.FindInScene<T>(scene, includeInactive)` 或 `SceneObjectQuery.FindInSubScenes<T>(subSceneLeases)`。它们只在指定场景（或指定子场景列表）的根对象树中执行 `GetComponentsInChildren`。业务代码不使用全局 `FindAnyObjectByType` 定位场景宿主对象，避免在切换过程中误拿到未卸载旧场景或常驻场景里的同名实例。场景内若存在多余的 `AudioListener`，生命周期会将其禁用，避免与常驻主相机的 `AudioListener` 同时存在。
 
+### 4.7 光照管理与 LightingPreset
+
+项目使用 URP，`SceneFlow` 在每次切换提交时把常驻场景 `CycloneGames.PersistentScene` 设为 Active Scene。`RenderSettings`（天空盒、环境光、雾、默认反射、`RenderSettings.sun`）只读取 Active Scene 的值，因此由 `LightingService` 统一写入；各业务场景 Lighting 面板中的环境参数不会直接驱动运行时画面。
+
+`Light` 组件在任意已加载且激活的场景中都能照明。局部点光、聚光、探针和局部 `Volume` 可直接放在 SubScene 中，随场景租约加载和卸载。全局方向光由 `LightingService` 的方向光池提供，SubScene 中不要另放方向光（会与池内灯光叠加并绕过档位上限）。`LightingService` 只修改池内 `Light` 组件，不修改场景对象上的 `Light`。
+
+组件职责：
+
+- `LightingPreset`（非密封 `ScriptableObject`，命名空间 `GameJam.Rendering`）：纯数据资产，不引用场景对象，可在多个场景和覆盖项之间共享。字段包含 `directionalLights` 方向光列表（每项含 `label, enabled, color, intensity, eulerAngles, shadows, shadowStrength, useColorTemperature, colorTemperature, renderingLayerMask`）、`skyboxMaterial`、环境光字段（`ambientMode` 及颜色、`ambientIntensity`，后者只对 `Skybox` 模式生效）、反射字段（`defaultReflectionMode`、`reflectionIntensity`）、雾字段（`fogEnabled, fogColor, fogMode, fogDensity, fogStartDistance, fogEndDistance`）和 Volume 字段（`volumeProfile, volumeWeight, volumePriority`）。虚方法 `CreateValues()` 用于生成运行时快照。
+- `LightingPresetValues`（非密封 class）：可变快照，`Lights` 为扁平 `DirectionalLightParams[]` 值类型数组，有效条数记录在 `LightCount`。`PopulateFromPreset`、`CaptureFromLive`、`LerpFrom`、`ApplyTo` 全部原地修改字段和数组。旋转用四元数 Slerp，插值系数由服务传入 SmoothStep 后的 `t * t * (3 - 2 * t)`。灯的开关按有效强度过渡（关闭视为强度 0），两个不同的 `VolumeProfile` 按权重交叉淡入淡出；材质和枚举引用在 `t = 0.5` 切换。
+- `LightingPerformanceLimits`（`readonly struct`）与 `LightingApplyContext`：上限结构含 `MaxEnabledDirectionalLights`、`ForceDisableShadows`、`ApplyVolumeProfile`、`AllowDynamicGIUpdate` 四个只读字段，按值传递且不装箱。上限只在 `ApplyTo` 写入时生效，不修改预设资产也不重新加载资源。`MaxEnabledDirectionalLights` 作为预算只扣在开启的灯上；预算耗尽或关闭的池槽位仅在 `light.enabled` 为 `true` 时写 `false`，并跳过其余属性写入。`LightingApplyContext` 持有复用的 `Light[] Pool`、`PoolCount`、全局 `Volume` 和 `Limits`，`EnsurePoolCapacity` 只在容量不足时对数组倍增扩容。
+- `LightingPerformanceSettings`（`ScriptableObject`）：把 `QualitySettings` 档位索引映射到内联 `LightingTierProfile`（`tierName, maxEnabledDirectionalLights, shadowPolicy, applyVolumeProfile, allowDynamicGIUpdate`），另配 `fallbackProfile` 处理未映射索引。`LightingService` 启动时按固定地址 `DefaultAssetLocation`（`Assets/GameJam/LiveContent/Config/Lighting/LightingPerformanceSettings.asset`）通过其 `GameAssetScope` 加载一次。加载失败会记录警告，改用 `CreateFallbackInstance()` 的内置默认映射，该自建实例在服务 `Dispose` 时销毁。资产移动或重命名导致固定地址不可用时同样回退到内置默认映射。
+- `LightingService`（实现 `ILightingService`）：由 `GameRuntime.InitializeAsync` 通过 `await LightingService.CreateAsync(AssetPackage, _environment.RootHost, _graphicsSettingService, ct)` 创建。根对象 `[LightingService]` 经 `SceneRootHost.TryRegister` 迁入常驻场景（失败时退回 `DontDestroyOnLoad`）。方向光池初始 4 盏且只增不减，创建时挂载 URP `GetUniversalAdditionalLightData()`。全局 `Volume` 设置 `isGlobal = true`，只写 `sharedProfile`，不调用会克隆 `VolumeProfile` 的 `profile` getter。预设快照按 Addressables `location` 缓存在 `_presetCache`（`StringComparer.Ordinal`，平均 O(1) 查表），资源句柄由专属 `GameAssetScope`（bucket 为 `"Lighting"`）持有至服务销毁。
+- `SceneLightingContext`（MonoBehaviour）：放在灯光 SubScene（或主场景）根对象上的标记组件，只序列化 `preset`（`AssetRef<LightingPreset>`）和 `blendDurationSeconds`，没有任何 MonoBehaviour 生命周期方法。`StreamingSceneLifecycleBase` 在 `ApplySceneLightingAsync` 中按 `subSceneIDs` 加载顺序先查子场景、再查主场景，取第一个匹配组件；`ClearScenePresetAsync` 在清理阶段第 2 步以 `this` 为 owner 调用。同一组挂载子场景中只能放一个 `SceneLightingContext`，否则生效结果取决于子场景顺序。
+
+默认画质档位映射：
+
+- `0 Performant`（`Low (Performant)`）：最多 1 盏方向光，`ForceDisableShadows`，`applyVolumeProfile = false`，`allowDynamicGIUpdate = false`。`Performant_PipelineAsset.asset` 中 `mainLightRenderingMode` 为 `Disabled`（URP `GetMainLightIndex` 返回 `-1`，无主光通道），附加光为 `PerVertex` 且 `maxAdditionalLightsCount = 4`，主光与附加光阴影均关闭。预设方向光经逐顶点附加光照明。
+- `1 Balanced`（`Medium (Balanced)`）：最多 2 盏方向光（1 主光 + 1 附加光），`UsePreset`，`applyVolumeProfile = true`，`allowDynamicGIUpdate = true`。`Balanced_PipelineAsset.asset` 主光为 `PerPixel`（支持阴影、分辨率 1024、不支持软阴影，因此按硬阴影渲染），附加光为 `PerPixel` 且 `maxAdditionalLightsCount = 1`。
+- `2 High Fidelity`（`High (High Fidelity)`）：最多 3 盏方向光（1 主光 + 2 附加光），`UsePreset`，`applyVolumeProfile = true`，`allowDynamicGIUpdate = true`。`High Fidelity_PipelineAsset.asset` 主光为 `PerPixel`（阴影分辨率 2048、支持软阴影），附加光为 `PerPixel` 且 `maxAdditionalLightsCount = 2`。未在 `qualityBindings` 中映射的画质索引使用 `fallbackProfile`（默认 `High Fallback`：最多 3 盏灯，`UsePreset`，Volume 与环境光更新开启）。
+
+URP 对每个对象只计算预算内的附加光。超出该预算的灯仍参与剔除和 `VisibleLight` 数组组装，但不参与该物体着色，因此上限应与 `1 + maxAdditionalLightsCount`（主光非 `PerPixel` 时按 `maxAdditionalLightsCount`）对齐。`LightingPerformanceSettingsEditor` 通过 `QualitySettings.GetRenderPipelineAssetAt` 读取各绑定对应画质档的 URP 资产，显示有效容量并在 `Max Directional Lights` 超出时给出警告，同时提示重复 `qualityLevel`、未映射档位和资产不在默认加载路径的问题。
+
+内置预设资产（位于 `Assets/GameJam/LiveContent/Config/Lighting/`）：
+
+- `Preset_Daylight.asset`：1 盏主方向光 `Key Light`（强度 `1`、欧拉角 `(50, -30, 0)`、`Soft` 阴影、`shadowStrength` 为 `0.85`），天空盒 `Skybox_Daylight.mat`，`Skybox` 环境光（强度 `1`），反射模式 `Skybox`，雾关闭，`volumeProfile` 指向 `Assets/DefaultVolumeProfile.asset`（各组件参数均为中性默认值）。
+- `Preset_NightMoon.asset`：2 盏方向光（`Moon Key` 强度 `0.45`、色温 `9500K`、`Soft` 阴影；`Moon Rim Fill` 强度 `0.2`、关阴影），天空盒 `Skybox_NightMoon.mat`（低曝光深蓝程序天空、关闭太阳盘），`Trilight` 环境光（颜色固定，不依赖天空盒曝光），蓝色指数平方雾（密度 `0.015`）。
+
+两个预设的天空盒都引用项目内材质而不是 Unity 内置共享的 `Default-Skybox`。`Skybox_Daylight.mat` 与 `Skybox_NightMoon.mat` 可独立编辑参数，也不会因共用同一材质导致切换预设时天空不变。在 `Balanced` 档位中 `Preset_NightMoon` 的第 2 盏灯可以生效；切到 `Performant` 后预算限制为 1 盏，只保留 `Moon Key`。
+
+内存与线程策略：
+
+- 快照复用：每个已加载的 Addressables 位置对应一个缓存项 `PresetCacheEntry`，含 `Values`（调用 `preset.CreateValues()` 创建一次）和 `Scratch`、`LiveStart`（调用 `Values.CreateCompatibleInstance()` 各创建一次）。三个实例的运行时类型一致，子类自定义数组也随之分配三份并长期复用。过渡开始时执行一次 `LiveStart.CaptureFromLive(_applyContext)`，过渡中每帧执行 `Scratch.LerpFrom(entry.LiveStart, entry.Values, smooth)` 和 `Scratch.ApplyTo(_applyContext)`，不改写 `Values` 本身。
+- GC 分配边界：在数组已完成预热扩容且子类按契约原地写入的前提下，基类实现中稳态和逐帧插值的托管堆分配为 0，过渡热路径不使用 LINQ、Lambda 闭包、字符串拼接或装箱。覆盖栈条目 `OverrideEntry` 存入 `Stack<OverrideEntry>` 回收池复用，只在首次达到更高并发覆盖数时新建实例。每次启动非零时长过渡会创建 1 个链接的 `CancellationTokenSource` 并在 `finally` 中 `Dispose`；新 `location` 首次加载会创建 Addressables 资源句柄（句柄随后缓存在 `GameAssetScope` 中，不重复加载）；`EnsureLightCapacity` 与 `EnsurePoolCapacity` 只在超过现有数组长度时调用 `Array.Resize`。
+- 线程归属：快照采集、插值和写入全部在主线程执行，不使用锁、Worker 线程或 Job System。`RenderSettings`、`Light`、`Volume` 属性和 `DynamicGI.UpdateEnvironment()` 都是只能主线程访问的 Unity API。资源的异步加载交给 Addressables 句柄执行，主线程帧循环只对已缓存快照做计算与写入。
+- 遍历与原生写入：方向光参数以值类型内联存储在 `Lights` 一维数组中，数组长度只增不减。`ApplyTo` 按 `i < min(PoolCount, Pool.Length)` 顺序遍历（时间复杂度 O(`PoolCount`)），关闭或超预算槽位在首次属性判断后退出。开启的灯直接写入 `color`、`intensity`、`transform.rotation`、`shadowStrength`；`enabled`、`shadows`、`useColorTemperature`、`renderingLayerMask` 和 Volume 的 `sharedProfile`、`priority`、`weight` 只在值变化时写入。
+
+画质联动与运行规则：
+
+- 画质变更检测：服务订阅 `IGraphicsSettingService.OnSettingsApplied`，并运行每 0.5 秒一次的 `UniTask.Delay(500, true, ...)` 检查（使用不缩放时间）。轮询比较 `QualitySettings.GetQualityLevel()` 的整数结果，用于覆盖 `GraphicsSettingService.SetQualityLevel` 不触发 `OnSettingsApplied` 的情况。只有档位索引或计算出的 `LightingPerformanceLimits` 发生变化时，服务才更新 `_applyContext.Limits` 并重应用当前 `_activeValues` 快照。该操作不重置过渡计时 `elapsed`，也不重新加载 Addressables 资源。
+- 主动刷新与状态查询：调用 `ILightingService.RefreshPerformanceTier()` 可立即按当前 `QualitySettings` 档位检查并应用上限。只读属性 `ActiveTierName` 返回当前档位名称（`LightingTierProfile.TierName`），`CurrentLimits` 返回当前生效的 `LightingPerformanceLimits` 值结构，可用于设置界面或调试显示。
+- 环境光照更新：`DynamicGI.UpdateEnvironment()` 用于刷新天空盒对应的环境环境光探针数据，不是烘焙光照贴图。服务只在初始化、立即应用（`duration <= 0.0001f`）、过渡完成或 `Skybox` 材质引用变化时调用它，逐帧插值中不重复调用。当 `allowDynamicGIUpdate = false` 时跳过调用；若期间天空盒发生变化则记录 `_environmentDirty`，切回允许环境更新的档位后补调一次。
+- 生效优先级与覆盖栈：当前生效目标按优先级取覆盖栈栈顶、当前场景预设、启动基线 `_baselineEntry`。`_baselineEntry` 在服务初始化时用 `CaptureFromLive` 采集当时的 `RenderSettings`（池灯全部处于关闭状态），并将 `SunReference` 记录为当时的 `RenderSettings.sun`。`PushOverrideAsync(overrideID, presetRef, duration, ct)` 先移除同名 key 的旧项，再把新预设压入栈顶；`RemoveOverrideAsync(overrideID, duration, ct)` 移除所有同名 key。过渡计时使用 `Time.unscaledDeltaTime`，`timeScale = 0` 时照常推进。
+- 过渡取消与取代：过渡使用链接调用方 `cancellationToken` 与服务 `_lifetimeCts.Token` 的 `CancellationTokenSource`。捕获过滤条件为 `!callerToken.IsCancellationRequested || _disposed`：旧过渡被新请求取代或服务销毁导致取消时，异常在内部捕获，该方法正常返回，由最新生效目标接管光照。只有调用方自己传入的令牌被取消（且服务未销毁）时，`OperationCanceledException` 才抛给调用方。
+- 停机释放：`LightingService.Dispose()` 在 `GameRuntime.DisposeOwnedObjectsSync` 中也会被调用。执行顺序为取消事件订阅与 `_lifetimeCts`、按 `Unrestricted` 上限把 `_baselineEntry.Values` 写回 `RenderSettings` 和池灯、从 `RootHost` 解绑并销毁 `[LightingService]` 根对象、`GameAssetScope.Dispose()` 释放全部预设和设置句柄；若启动时自建了回退用的 `LightingPerformanceSettings` 实例则一并销毁。
+- 接口访问路径：`ILightingService` 通过 `IGameContext.Lighting` 暴露。场景生命周期内使用 `Context.Lighting`；继承 `GameJamUIWindow` 的窗口内使用 `GameContext.Lighting`；其他持有 `IGameContext` 的对象直接读 `.Lighting`；无法注入上下文的场景 MonoBehaviour 使用 `GameRuntimeBridge.TryGet(out IGameContext context)` 后读取 `context.Lighting`。
+
+子类扩展契约：
+
+1. `LightingPreset` 子类：声明 `[SerializeField]` 私有字段并提供公开只读属性，重写 `CreateValues()` 返回子类快照实例并调用 `values.PopulateFromPreset(this)`。不要在场景 MonoBehaviour 中自行修改 `RenderSettings`。
+2. `LightingPresetValues` 子类：重写 `CreateCompatibleInstance()` 返回同类型实例；重写 `PopulateFromPreset`（调用 `base` 后从预设属性拷入自定义字段）；重写 `CaptureFromLive`（调用 `base` 后读取可观测状态，无法从全局状态读回的自定义字段重置为默认值，保证过渡回基线时结果确定）；重写 `LerpFrom`（调用 `base` 后把自定义字段插值结果写入 `this`）；重写 `ApplyTo`（调用 `base` 后应用自定义字段）。自定义数组在构造或倍增扩容辅助方法中分配，禁止每帧 `new`。
+3. Inspector 扩展：`LightingPresetEditor` 声明了 `[CustomEditor(typeof(LightingPreset), true)]` 且非密封，`LightingPreset` 及其子类默认可直接使用它（其中 `CreatePreviewValues` 默认调用 `preset.CreateValues()`，多态快照会自动用于 Scene 视图预览）。子类需要编辑新增序列化字段时，新建带 `[CustomEditor(typeof(YourPreset), true)]` 的 `LightingPresetEditor` 子类，重写 `CacheProperties()`（先调 `base`，再用 `serializedObject.FindProperty` 缓存字段）和 `DrawExtraSections()`（先调 `base`，再用 `EditorGUILayout.PropertyField` 绘制），或按模块重写 `DrawDirectionalLightsSection`、`DrawSkyAndAmbientSection`、`DrawFogSection`、`DrawVolumeSection` 等虚方法。
+
+下面示例为预设增加环境光倍率字段。预设资产本身不被改写，倍率只在写入 `RenderSettings` 时叠加：
+
+```csharp
+
+using UnityEngine;
+using GameJam.Rendering;
+
+[CreateAssetMenu(fileName = "LightingPreset_Overcast", menuName = "GameJam/Lighting/Custom/Overcast Preset")]
+public sealed class OvercastLightingPreset : LightingPreset
+{
+    [SerializeField, Range(0.5f, 2f)] private float ambientBoost = 1.15f;
+
+    public float AmbientBoost => ambientBoost;
+
+    public override LightingPresetValues CreateValues()
+    {
+        var values = new OvercastLightingPresetValues();
+        values.PopulateFromPreset(this);
+        return values;
+    }
+}
+
+public sealed class OvercastLightingPresetValues : LightingPresetValues
+{
+    public float AmbientBoost = 1f;
+
+    public override LightingPresetValues CreateCompatibleInstance()
+    {
+        return new OvercastLightingPresetValues();
+    }
+
+    public override void PopulateFromPreset(LightingPreset preset)
+    {
+        base.PopulateFromPreset(preset);
+        var custom = preset as OvercastLightingPreset;
+        AmbientBoost = custom != null ? custom.AmbientBoost : 1f;
+    }
+
+    public override void CaptureFromLive(LightingApplyContext ctx)
+    {
+        base.CaptureFromLive(ctx);
+        AmbientBoost = 1f;
+    }
+
+    public override void LerpFrom(LightingPresetValues start, LightingPresetValues target, float t)
+    {
+        base.LerpFrom(start, target, t);
+        t = Mathf.Clamp01(t);
+        float a = ((OvercastLightingPresetValues)start).AmbientBoost;
+        float b = ((OvercastLightingPresetValues)target).AmbientBoost;
+        AmbientBoost = Mathf.Lerp(a, b, t);
+    }
+
+    public override void ApplyTo(LightingApplyContext ctx)
+    {
+        base.ApplyTo(ctx);
+        RenderSettings.ambientIntensity = AmbientIntensity * AmbientBoost;
+    }
+}
+
+```
+
+示例中 `LerpFrom` 的 `start` 与 `target` 分别是服务同一缓存项里的 `LiveStart` 与 `Values`；由服务构造规则可知它们与 `Values` 同为 `OvercastLightingPresetValues` 实例，因此向下转型安全。基线快照本身属于基类 `LightingPresetValues`，过渡回基线时执行的是基类 `LerpFrom`，不会进入子类的转型逻辑。
+
+新增与调整光照的操作步骤：
+
+1. 新建预设资产：在 `Assets/GameJam/LiveContent/Config/Lighting/` 下使用菜单 `Create > GameJam > Lighting > Lighting Preset` 创建 `LightingPreset`。该目录属于 Addressables `GameJam` 分组的文件夹条目，资产路径即运行时地址，移动或重命名文件时地址由 Addressables 同步更新。天空盒和环境光在 `Sky, Ambient & Reflections` 分节配置，建议在本目录内新建独立的 `Skybox/Procedural` 材质，不直接修改内置 `Default-Skybox`。
+2. 编辑方向光列表：在 `Directional Lights` 分节点击 `+ Add Light` 添加方向光，每盏灯在独立卡片中配置 `Label`、`Enabled`、`Color`、`Intensity`、`Rotation`、`Shadows`（非 `None` 时显示 `Shadow Strength`）、`Use Color Temperature`（开启时显示 `Color Temperature (K)`）和 `Rendering Layer Mask`（位掩码，`1` 表示第 0 层，默认 `1`；`0` 表示不影响任何层）。卡片顶部的 `Up`、`Down`、`Remove` 调整顺序或删除，`Single Key Light` 重置为单盏默认主光（支持 Undo）。池槽位顺序由列表顺序决定：在档位预算内第一盏启用的灯写入 `RenderSettings.sun`，作为 URP 主光；其余启用的灯作为附加方向光。
+3. 在 Scene 视图预览：点击 Inspector 工具栏的 `Preview`，服务外的预览光池与全局 `Volume` 会按当前预设生效。预览使用 `LightingPerformanceLimits.Unrestricted`（不按画质档位削减灯数），但仍受当前 Editor 画质档绑定的 URP 管线资产限制（例如 `Performant` 管线主光模式为 `Disabled` 时，主光通道仍不生效）。修改字段后预览实时更新，也可点 `Refresh` 手动重应用；点击 `Stop & Restore` 或关闭 Inspector 会销毁预览对象并还原进入预览前的 `RenderSettings`。
+4. 绑定到场景 SubScene：在灯光 SubScene（内置为 `gameplay.lighting` 对应的 `Scene_Gameplay_Light.unity`）根对象上添加 `SceneLightingContext`，在 `Lighting Preset` 对象框中选择预设资产。Inspector 会自动把 `m_GUID` 和 `m_Location` 同步为 Addressables 地址（通过 `FindAssetEntry(guid, true)` 查询，包含文件夹隐式地址），并在只读的 `Runtime Address` 行显示。`Lighting Blend Duration` 对应 `blendDurationSeconds`（秒，最小 `0`），控制进入场景时在遮罩下插值到预设的时长；`0` 表示立即生效。不要另填地址文本，留空 `Lighting Preset` 时 `ApplySceneLightingAsync` 直接跳过。
+5. 挂载子场景：打开 `GameBootstrapConfig.asset`，在 `Scene Flow` 下找到父场景路由（如 `gameplay`）的 `SubScene IDs` 列表。每行是只包含启用且 `Is SubScene = true` 路由的下拉框，右侧 `-` 按钮移除该行；点击 `SubScene IDs` 右侧的 `+ Add` 按钮会自动追加下一个未挂载的可用子场景路由。当前默认 `gameplay` 的 `SubScene IDs` 依次为 `gameplay.terrain`（地形场景）、`gameplay.proto`（功能测试场景）、`gameplay.lighting`（光照场景）。挂载列表中的子场景路由必须保持 `Is Enabled` 勾选，否则校验器会报 `missing or disabled` 错误；要临时停用挂载应从列表移除该 ID，而不是取消勾选 `Is Enabled`。
+6. 调整画质档位上限：编辑 `Assets/GameJam/LiveContent/Config/Lighting/LightingPerformanceSettings.asset`。在 `Quality Level Bindings` 中用 `Quality Level` 下拉框选择 `QualitySettings` 档位索引并设置 `Max Directional Lights`、`Shadow Policy`（`UsePreset` 或 `ForceDisableShadows`）、`Apply Volume Profile` 和 `Allow DynamicGI Update`；`Fallback Profile` 用于未绑定的画质索引。点击 `Reset To Project Defaults` 可恢复项目默认的三档 1/2/3 映射（支持 `Ctrl+Z` 撤销）。用 `Create > GameJam > Lighting > Lighting Performance Settings` 在其他目录新建的同名资产不会被自动加载。
+7. 不使用灯光 SubScene 的场景：在该场景的生命周期代码中持有 `AssetRef<LightingPreset>`，在 `OnInitializeSceneAsync` 中调用 `await Context.Lighting.SetScenePresetAsync(presetRef, this, duration, cancellationToken)`。`owner` 参数固定传入生命周期实例 `this`，基类在清理阶段第 2 步会用同一个 `this` 自动清除；重复手动调用 `ClearScenePresetAsync(this, ...)` 也是幂等的。
+
+运行时临时覆盖与原型场景光照测试：
+
+洞窟、室内、天气或剧情演出需要临时改变光照时，使用覆盖栈接口 `PushOverrideAsync` 与 `RemoveOverrideAsync`，不需要改动场景里的 `SceneLightingContext`。预设引用 `presetRef` 可由业务配置的 `[SerializeField] AssetRef<LightingPreset>` 字段传入，也可在调用处用 `new AssetRef<LightingPreset>(location)` 构造（`location` 为预设资产的 Addressables 地址）。示例中的 `context` 为生命周期或窗口持有的 `IGameContext`：
+
+```csharp
+
+using System.Threading;
+using CycloneGames.AssetManagement.Runtime;
+using Cysharp.Threading.Tasks;
+using GameJam.Rendering;
+using GameJam.Runtime;
+
+public static class LightingOverrideExample
+{
+    private const string CaveKey = "cave";
+
+    public static UniTask EnterCaveAsync(
+        IGameContext context, AssetRef<LightingPreset> presetRef, CancellationToken ct)
+    {
+        return context.Lighting.PushOverrideAsync(CaveKey, presetRef, 0.8f, ct);
+    }
+
+    public static UniTask ExitCaveAsync(IGameContext context, CancellationToken ct)
+    {
+        return context.Lighting.RemoveOverrideAsync(CaveKey, 0.8f, ct);
+    }
+}
+
+```
+
+不同系统使用不同的 `overrideID` 常量（例如 `"weather"`、`"cutscene"`），避免互相覆盖；同一系统重复用同一个 key 压栈只会更新栈顶。若用示例中的 `"cave"` key 传入夜景或自定义洞穴预设进行过渡测试，确认 `LightingPerformanceSettings` 对应档位允许预算内的灯数生效。
+
+`gameplay.proto` 是挂在 `gameplay` 下的测试子场景，进入 `gameplay` 时已经共享 `gameplay.lighting` 提供的全局光照，因此 Proto 场景里不需要放方向光。在 Proto 中测试功能时：测试局部照明可直接放置点光或聚光（注意 `Balanced` 档 URP 每物体附加光上限为 1）；测试不同预设可在 Editor 打开预设 Inspector 点 `Preview`，或在运行时代码中用专属 key 调用 `PushOverrideAsync`，测试结束时调用 `RemoveOverrideAsync` 恢复当前场景光照。
 ## 5. 转场遮罩
 
 `GameSceneTransitionPresenter` 实现 `ISceneTransitionPresenter` 接口，负责转场遮罩的显示、揭开、进度展示和输入锁定：

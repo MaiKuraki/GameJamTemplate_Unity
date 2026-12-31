@@ -179,7 +179,7 @@ namespace GameJam.AOT
                 "Scene.Gameplay",
                 transitionStyle: SceneTransitionStyle.GridWipe,
                 isSubScene: false,
-                subSceneIDs: new[] { GameSceneIDs.SubScenes.GameplayProto, GameSceneIDs.SubScenes.GameplayLighting });
+                subSceneIDs: new[] { GameSceneIDs.SubScenes.GameplayTerrain, GameSceneIDs.SubScenes.GameplayProto, GameSceneIDs.SubScenes.GameplayLighting });
 
             var proto = new GameSceneRoute(
                 GameSceneIDs.SubScenes.GameplayProto,

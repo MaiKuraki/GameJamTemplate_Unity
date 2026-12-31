@@ -13,6 +13,7 @@ using GameJam.AOT;
 using GameJam.AssetManagement;
 using GameJam.Bridge;
 using GameJam.Input;
+using GameJam.Rendering;
 using GameJam.Scene;
 using GameJam.Service;
 using GameJam.Service.Media;
@@ -48,6 +49,7 @@ namespace GameJam.Runtime
         private InputManager _inputManager;
         private GameJamPromptIconProvider _promptIcons;
         private NotificationService _notifications;
+        private LightingService _lightingService;
         private Timeline _movieTimeline;
         private GameFoundationHost _foundationHost;
         private GameUIService _uiService;
@@ -85,6 +87,7 @@ namespace GameJam.Runtime
         public IGraphicsSettingService GraphicsSettings => _graphicsSettingService;
         public GameJamPromptIconProvider PromptIcons => _promptIcons;
         public NotificationService Notifications => _notifications;
+        public ILightingService Lighting => _lightingService;
         public IUnityVideoPlayer VideoPlayer { get; private set; }
         public Timeline MovieTimeline => _movieTimeline;
 
@@ -134,6 +137,7 @@ namespace GameJam.Runtime
 
             // 5. App-level user asset scope and persistent foundation roots (camera, EventSystem, UIFramework, video, cheat tools).
             _appAssetScope = new GameAssetScope(AssetPackage, "App", "App.Asset", "GameRuntime");
+            _lightingService = await LightingService.CreateAsync(AssetPackage, _environment.RootHost, _graphicsSettingService, ct);
 
             // Attach bridge before instantiating foundation prefabs so their Awake/Start hooks can read Input/PromptIcons.
             GameRuntimeBridge.Attach(this);
@@ -329,6 +333,7 @@ namespace GameJam.Runtime
 
             SafeRun(() => GameplayTime?.Dispose());
             SafeRun(() => _transitionPresenter?.Dispose());
+            SafeRun(() => _lightingService?.Dispose());
             SafeRun(() => _foundationHost?.Dispose());
             SafeRun(() => _appAssetScope?.Dispose());
 
@@ -339,6 +344,7 @@ namespace GameJam.Runtime
             _localizationService = null;
             _promptIcons = null;
             _notifications = null;
+            _lightingService = null;
             GameplayTime = null;
             VideoPlayer = null;
             World = null;

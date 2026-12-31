@@ -61,6 +61,7 @@ MonoBehaviour:
     isSubScene: 0
     isEnabled: 1
     subSceneIDs:
+    - gameplay.terrain
     - gameplay.proto
     - gameplay.lighting
     preloadLocations: []

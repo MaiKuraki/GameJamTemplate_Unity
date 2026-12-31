@@ -869,7 +869,7 @@ PlayerSettings:
   webWasm2023: 0
   webEnableSubmoduleStrippingCompatibility: 0
   scriptingDefineSymbols:
-    Android: URP_AVAILABLE;ENABLE_CHEAT
+    Android: ENABLE_CHEAT
     EmbeddedLinux: TND_URP
     GameCoreScarlett: TND_URP
     GameCoreXboxOne: TND_URP
@@ -879,7 +879,7 @@ PlayerSettings:
     PS4: TND_URP
     PS5: TND_URP
     QNX: TND_URP
-    Standalone: URP_AVAILABLE;AMPLIFY_SHADER_EDITOR;ENABLE_CHEAT
+    Standalone: ENABLE_CHEAT
     VisionOS: TND_URP
     WebGL: com.GameJamTeam.CIGAGameJam2026
     Windows Store Apps: TND_URP

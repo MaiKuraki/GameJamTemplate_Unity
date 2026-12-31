@@ -4,6 +4,7 @@ using System.Threading;
 using CycloneGames.SceneManagement.Runtime;
 using Cysharp.Threading.Tasks;
 using GameJam.AssetManagement;
+using GameJam.Rendering;
 using GameJam.Runtime;
 using GameJam.UI;
 using UnityEngine;
@@ -42,6 +43,7 @@ namespace GameJam.Scene
 
         private bool _domainExitDone;
         private bool _uiClosed;
+        private bool _lightingCleared;
         private bool _subScenesReleased;
         private bool _assetScopeDisposed;
         private bool _postCleanupDone;
@@ -104,6 +106,7 @@ namespace GameJam.Scene
                 }
 
                 ReportProgress(0.5f);
+                await ApplySceneLightingAsync(SceneLifetimeToken);
                 await OnInitializeSceneAsync(lease, SceneLifetimeToken);
                 ReportProgress(1f);
             }
@@ -201,6 +204,23 @@ namespace GameJam.Scene
             _progressSink?.Report(new SceneTransitionProgress(SceneID, SceneFlowState.Commit, Mathf.Clamp01(normalized)));
         }
 
+        private async UniTask ApplySceneLightingAsync(CancellationToken cancellationToken)
+        {
+            if (Context.Lighting == null) return;
+
+            SceneLightingContext lightingContext =
+                SceneObjectQuery.FindInSubScenes<SceneLightingContext>(SubSceneLeases, includeInactive: true);
+            if (lightingContext == null)
+                lightingContext = SceneObjectQuery.FindInScene<SceneLightingContext>(OwnerScene, includeInactive: true);
+
+            if (lightingContext == null || !lightingContext.PresetRef.IsValid) return;
+            await Context.Lighting.SetScenePresetAsync(
+                lightingContext.PresetRef,
+                this,
+                lightingContext.BlendDurationSeconds,
+                cancellationToken);
+        }
+
         private async UniTask CleanupCoreAsync()
         {
             _sceneCts?.Cancel();
@@ -210,6 +230,16 @@ namespace GameJam.Scene
                 try { await OnExitSceneAsync(OwnerScene, CancellationToken.None); }
                 catch (Exception exception) { Debug.LogException(exception); }
                 _domainExitDone = true;
+            }
+
+            if (!_lightingCleared)
+            {
+                if (Context.Lighting != null)
+                {
+                    try { await Context.Lighting.ClearScenePresetAsync(this, 0f, CancellationToken.None); }
+                    catch (Exception exception) { Debug.LogException(exception); }
+                }
+                _lightingCleared = true;
             }
 
             if (!_uiClosed)
@@ -291,6 +321,7 @@ namespace GameJam.Scene
             _progressSink = progress;
             _domainExitDone = false;
             _uiClosed = false;
+            _lightingCleared = false;
             _subScenesReleased = false;
             _assetScopeDisposed = false;
             _postCleanupDone = false;

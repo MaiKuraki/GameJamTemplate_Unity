@@ -23,7 +23,7 @@ Every runtime object has one owner responsible for its lifetime and final releas
 
 - Asset module and default package: the private `AddressablesModule`, `DefaultPackage`, and the `AssetCacheRetentionScheduler` are created and owned by `GameAssetPackageHost`. During shutdown, the scheduler is stopped first, then `package.DestroyAsync()` releases remaining asset handles and scene handles, and finally `module.DestroyAsync()` tears down the module.
 - Persistent scene: `CycloneGames.PersistentScene` is created by `PersistentSceneProvider.EnsureAsync` with `SceneRootHost` bound to it. It is released only at shutdown through `ReleaseAsync`. Switching business scenes never unloads it.
-- Roots inside the persistent scene: the `GameBootstrap` GameObject itself, the `[GameplayClock]` host, all foundation root instances, and the `[SceneTransitions]` host are registered into the persistent scene via `SceneRootHost.TryRegister`. Before destruction, call `RootHost.TryUnregister` and then destroy them through their instance handles or `Object.Destroy`.
+- Roots inside the persistent scene: the `GameBootstrap` GameObject itself, the `[GameplayClock]` host, all foundation root instances, the `[SceneTransitions]` host, and the `[LightingService]` lighting host are registered into the persistent scene via `SceneRootHost.TryRegister`. Before destruction, call `RootHost.TryUnregister` and then destroy them through their instance handles or `Object.Destroy`.
 - Active streaming scene lease: owned by `SceneFlow`. Each switch unloads the previous lease during the commit phase; `package.DestroyAsync` releases any remaining scene handles at the end of shutdown.
 - SubScene leases: tracked in a list inside the owning `StreamingSceneLifecycleBase` and unloaded in reverse order before the parent streaming scene lease unloads.
 - Scene-level UI and asset scopes: each streaming scene activation creates its own `UIScope` and `AssetScope` inside `StreamingSceneLifecycleBase`, closed and disposed during exit cleanup.
@@ -48,7 +48,7 @@ Startup begins in `GameBootstrap.Awake` in `Scene_Launch` (`autoBootstrap` is `t
    2. `DeviceSettingsService` (initialize and load settings file) and `GraphicsSettingService` (apply graphics, resolution, and frame rate settings).
    3. `GameConfigService.InitializeGlobalAsync` (load global Luban tables) and `LocalizationService` (initialize and restore locale).
    4. `InputManager` (loads `StreamingAssets/Settings/input_config.yaml` and calls `JoinSinglePlayer(0)`) and `GameJamPromptIconProvider`.
-   5. Application asset scope `AppAssets`, followed by `GameRuntimeBridge.Attach(this)`.
+   5. Application asset scope `AppAssets`, the global lighting service created with `await LightingService.CreateAsync(...)`, and `GameRuntimeBridge.Attach(this)`.
    6. `GameFoundationHost.InitializeAsync`: instantiates `FoundationEntries` in topological dependency order and registers each root into the persistent scene (see [9.1 Foundation Roots](#91-foundation-roots)).
    7. Creates `GameUIService` (binding `UIRoot`, window asset provider, `UINavigationService`, and context binder), `NotificationService`, `VideoPlayer` (`UnityVideoProvider`), and the application `Timeline`.
    8. Creates `GameFlowService` and `GameSceneTransitionPresenter` (pre-instantiating Simple and GridWipe overlays and keeping them hidden), then binds the presenter via `PresenterBinder.Bind`.
@@ -127,21 +127,23 @@ Before switching, `GameFlowService.SwitchToAsync` calls `EnsureLifecycleForRoute
   1. Creates `SceneLifetimeToken` (linked to the application `LifetimeToken` and cancelled on exit), `UIScope` (`ScopeID` set to `SceneID`), and `AssetScope` (bucket `"Scene." + SceneID`) for this activation.
   2. Loads SubScene leases in the order listed by the route's `subSceneIDs` via `Context.SceneLeases.LoadAsync` and stores them in an internal list. SubScene loading does not change Active Scene. Progress is reported from `0.05` to `0.4`.
   3. Preloads every address in `preloadLocations` through `AssetScope.LoadAsync` and reports progress `0.5`.
-  4. Calls the overridable hook `OnInitializeSceneAsync(ISceneLease lease, CancellationToken cancellationToken)` with `SceneLifetimeToken` as the token. Open the scene's main windows with `UIScope.OpenAsync` here and start scene gameplay objects such as `World`. Progress `1.0` is reported on return.
-  5. If any step throws, the catch block runs `CleanupCoreAsync()` first to release partially loaded resources, then rethrows so `SceneFlow` enters its recovery path.
+  4. Calls `ApplySceneLightingAsync(SceneLifetimeToken)` under the transition cover before `OnInitializeSceneAsync`. It looks for the first `SceneLightingContext` in loaded SubScenes, then in `OwnerScene`. When found and `PresetRef.IsValid` is `true`, it calls `Context.Lighting.SetScenePresetAsync(lightingContext.PresetRef, this, lightingContext.BlendDurationSeconds, cancellationToken)`.
+  5. Calls the overridable hook `OnInitializeSceneAsync(ISceneLease lease, CancellationToken cancellationToken)` with `SceneLifetimeToken` as the token. Open the scene's main windows with `UIScope.OpenAsync` here and start scene gameplay objects such as `World`. Progress `1.0` is reported on return.
+  6. If any step throws, the catch block runs `CleanupCoreAsync()` first to release partially loaded resources, then rethrows so `SceneFlow` enters its recovery path.
 - `OnEnterAsync` (after the cover lifts): calls `OnEnterSceneAsync(lease, SceneLifetimeToken)`.
 - `OnExitAsync` (before the main scene lease unloads): calls `CleanupCoreAsync()`.
 - `OnFinalizeAsync` (after the main scene unloads, and also on the recovery path after partial initialization failure): calls `CleanupCoreAsync()` again. Each phase is guarded by an idempotence flag, so repeated calls have no side effects.
 
-### 4.5 Five Cleanup Phases
+### 4.5 Six Cleanup Phases
 
-`CleanupCoreAsync` runs five phases in order. Each phase has its own completion flag and runs once. Exceptions inside one phase are caught and logged without stopping later phases. Fields and lists are handed over and cleared before disposal so concurrent or re-entrant calls cannot unload the same lease twice:
+`CleanupCoreAsync` runs six phases in order. Each phase has its own completion flag and runs once. Exceptions inside one phase are caught and logged without stopping later phases. Fields and lists are handed over and cleared before disposal so concurrent or re-entrant calls cannot unload the same lease twice:
 
-1. Cancel `SceneLifetimeToken` and call `OnExitSceneAsync(OwnerScene, CancellationToken.None)`. Put only non-window gameplay cleanup here (plus media windows that must stop decoding and audio immediately). For example, `GameplaySceneLifecycle` unblocks pending dialogue waits and sets its exit flag, calls `GameplayTime.ResetAll()` to restore `timeScale`, closes the intro movie window to halt playback, stops Yarn dialogue, and stops the `World`. Menus and HUD windows are closed uniformly by `UIScope` in phase 2. `TitleSceneLifecycle` does not override `OnExitSceneAsync` because all of its windows belong to `UIScope`.
-2. Detach the scope from `GameUIService` first (after detaching, `GameUIService` closes late windows from this scope as soon as their open finishes), then call `CloseAllAsync` and `Dispose` on `UIScope`. `CloseAllAsync` snapshots the tracked list and clears records up front, then closes windows and their children in reverse open order with `ChildClosePolicy.Cascade`; calling `Dispose` afterwards is idempotent.
-3. Unload all loaded SubScene leases in reverse order.
-4. Dispose `AssetScope`, releasing preloaded asset handles and clearing idle cache entries under its bucket.
-5. Call `OnSceneCleanupCompleted()`. `GameplaySceneLifecycle` calls `LightingManager.ResetToDefaults()` here to reset global `RenderSettings` (skybox, sun, fog, and ambient light) so scene-specific lighting never leaks into later scenes.
+1. Cancel `SceneLifetimeToken` and call `OnExitSceneAsync(OwnerScene, CancellationToken.None)`. Put only non-window gameplay cleanup here (plus media windows that must stop decoding and audio immediately). For example, `GameplaySceneLifecycle` unblocks pending dialogue waits and sets its exit flag, calls `GameplayTime.ResetAll()` to restore `timeScale`, closes the intro movie window to halt playback, stops Yarn dialogue, and stops the `World`. Menus and HUD windows are closed uniformly by `UIScope` in phase 3. `TitleSceneLifecycle` does not override `OnExitSceneAsync` because all of its windows belong to `UIScope`.
+2. Call `Context.Lighting.ClearScenePresetAsync(this, 0f, CancellationToken.None)`. Inside `LightingService`, the owner reference is checked: the scene preset is cleared and lighting transitions to the effective values only while this lifecycle instance still owns it. A mismatched owner returns `UniTask.CompletedTask`.
+3. Detach the scope from `GameUIService` first (after detaching, `GameUIService` closes late windows from this scope as soon as their open finishes), then call `CloseAllAsync` and `Dispose` on `UIScope`. `CloseAllAsync` snapshots the tracked list and clears records up front, then closes windows and their children in reverse open order with `ChildClosePolicy.Cascade`; calling `Dispose` afterwards is idempotent.
+4. Unload all loaded SubScene leases in reverse order (including the lighting SubScene).
+5. Dispose `AssetScope`, releasing preloaded asset handles and clearing idle cache entries under its bucket.
+6. Call `OnSceneCleanupCompleted()`. For example, `GameplaySceneLifecycle` sets `_worldHost` to `null` and sets `_worldStarted` and `_moviePlaybackStarted` to `false` here. Scene preset clearing was already requested in phase 2.
 
 `OnExitSceneSync()` and `DisposeResourcesSync()` provide non-async fallback cleanup during shutdown.
 
@@ -149,6 +151,166 @@ Before switching, `GameFlowService.SwitchToAsync` calls `EnsureLifecycleForRoute
 
 To find components inside a streaming scene, use `SceneObjectQuery.FindInScene<T>(scene, includeInactive)` or `SceneObjectQuery.FindInSubScenes<T>(subSceneLeases)`. These run `GetComponentsInChildren` only on the root objects of the specified scene or SubScene list. Avoid global `FindAnyObjectByType` for locating scene hosts, because during transitions it can return an instance from an unloading scene or from the persistent scene. Extra `AudioListener` components in a streaming scene are disabled by the lifecycle to avoid clashing with the persistent main camera's `AudioListener`.
 
+### 4.7 Lighting Architecture with LightingPreset and LightingService
+
+The project uses URP, and `SceneFlow` sets the persistent scene `CycloneGames.PersistentScene` as the Active Scene on every transition commit. `RenderSettings` (skybox, ambient, fog, default reflections, `RenderSettings.sun`) reads only from the Active Scene, so `LightingService` writes these values centrally. Environment settings in individual scene Lighting tabs do not drive runtime rendering directly.
+
+`Light` components illuminate from any loaded, active scene. Local point lights, spot lights, probes, and local `Volume` components can live directly in SubScenes and load or unload with their scene leases. Global directional lights come from the `LightingService` light pool. Do not place extra directional lights in SubScenes, because they stack brightness and bypass quality-tier caps. `LightingService` modifies only its pooled `Light` components and leaves scene-owned `Light` components untouched.
+
+Component Roles:
+
+- `LightingPreset` (non-sealed `ScriptableObject` in `GameJam.Rendering`): pure data asset that references no scene objects and can be shared across scenes and overrides. Fields are `directionalLights` (each entry has `label, enabled, color, intensity, eulerAngles, shadows, shadowStrength, useColorTemperature, colorTemperature, renderingLayerMask`), `skyboxMaterial`, ambient fields (`ambientMode` and colors, plus `ambientIntensity` which applies only in `Skybox` mode), reflection fields (`defaultReflectionMode`, `reflectionIntensity`), fog fields (`fogEnabled, fogColor, fogMode, fogDensity, fogStartDistance, fogEndDistance`), and Volume fields (`volumeProfile, volumeWeight, volumePriority`). The virtual method `CreateValues()` builds its runtime snapshot.
+- `LightingPresetValues` (non-sealed class): mutable snapshot storing lights in a flat value-struct array `Lights` (`DirectionalLightParams[]`) with logical count `LightCount`. `PopulateFromPreset`, `CaptureFromLive`, `LerpFrom`, and `ApplyTo` mutate fields and arrays in place. Rotation uses quaternion Slerp, and the service passes SmoothStep weight `t * t * (3 - 2 * t)`. Turning lights on or off interpolates effective intensity (disabled counts as intensity 0), and different `VolumeProfile` assets cross-fade by weight. Material and enum references switch at `t = 0.5`.
+- `LightingPerformanceLimits` (`readonly struct`) and `LightingApplyContext`: limits struct with four readonly fields (`MaxEnabledDirectionalLights`, `ForceDisableShadows`, `ApplyVolumeProfile`, `AllowDynamicGIUpdate`), passed by value with no boxing. Caps are applied only during `ApplyTo`, without modifying preset assets or reloading them. `MaxEnabledDirectionalLights` consumes budget only on enabled lights; out-of-budget or disabled pool slots set `light.enabled = false` only when currently enabled and skip all other property writes. `LightingApplyContext` holds reusable `Light[] Pool`, `PoolCount`, global `Volume`, and `Limits`; `EnsurePoolCapacity` doubles the array only when capacity is exceeded.
+- `LightingPerformanceSettings` (`ScriptableObject`): maps `QualitySettings` level indices to inline `LightingTierProfile` entries (`tierName, maxEnabledDirectionalLights, shadowPolicy, applyVolumeProfile, allowDynamicGIUpdate`) and uses `fallbackProfile` for unmapped indices. At startup `LightingService` loads it once from the fixed address `DefaultAssetLocation` (`Assets/GameJam/LiveContent/Config/Lighting/LightingPerformanceSettings.asset`) through its `GameAssetScope`. On load failure it logs a warning and switches to `CreateFallbackInstance()` with built-in default mappings; that self-created instance is destroyed on service `Dispose`. Moving or renaming the asset so the fixed address cannot be found also falls back to built-in defaults.
+- `LightingService` (implements `ILightingService`): created in `GameRuntime.InitializeAsync` with `await LightingService.CreateAsync(AssetPackage, _environment.RootHost, _graphicsSettingService, ct)`. Its `[LightingService]` root is moved into the persistent scene via `SceneRootHost.TryRegister` (falling back to `DontDestroyOnLoad` if registration fails). The grow-only directional light pool starts at 4 lights, each given URP `GetUniversalAdditionalLightData()` once at creation. Its global `Volume` sets `isGlobal = true` and assigns only `sharedProfile`, never calling the `profile` getter that clones the asset. Preset snapshots are cached by Addressables `location` in `_presetCache` (`StringComparer.Ordinal`, average O(1) lookup), with handles held by a dedicated `GameAssetScope` (bucket `"Lighting"`) until disposal.
+- `SceneLightingContext` (MonoBehaviour): marker component placed on a lighting SubScene (or main scene) root, serializing only `preset` (`AssetRef<LightingPreset>`) and `blendDurationSeconds`, with no MonoBehaviour lifecycle methods. In `ApplySceneLightingAsync`, `StreamingSceneLifecycleBase` checks SubScenes in `subSceneIDs` load order and then the main scene, using the first match. `ClearScenePresetAsync` is called with `this` as owner in cleanup phase 2. Keep only one `SceneLightingContext` across all SubScenes mounted by one main scene, because otherwise the winning component depends on SubScene order.
+
+Default Quality Tier Mapping:
+
+- `0 Performant` (`Low (Performant)`): at most 1 directional light, `ForceDisableShadows`, `applyVolumeProfile = false`, `allowDynamicGIUpdate = false`. In `Performant_PipelineAsset.asset`, `mainLightRenderingMode` is `Disabled` (URP `GetMainLightIndex` returns `-1`, so there is no main light pass), additional lights are `PerVertex` with `maxAdditionalLightsCount = 4`, and main/additional shadows are off. Preset directional lights illuminate through per-vertex additional lights.
+- `1 Balanced` (`Medium (Balanced)`): at most 2 directional lights (1 main + 1 additional), `UsePreset`, `applyVolumeProfile = true`, `allowDynamicGIUpdate = true`. In `Balanced_PipelineAsset.asset`, the main light is `PerPixel` (shadows supported at 1024 resolution, soft shadows unsupported so hard shadows render) and additional lights are `PerPixel` with `maxAdditionalLightsCount = 1`.
+- `2 High Fidelity` (`High (High Fidelity)`): at most 3 directional lights (1 main + 2 additional), `UsePreset`, `applyVolumeProfile = true`, `allowDynamicGIUpdate = true`. In `High Fidelity_PipelineAsset.asset`, the main light is `PerPixel` (2048 shadow resolution, soft shadows enabled) and additional lights are `PerPixel` with `maxAdditionalLightsCount = 2`. Quality indices missing from `qualityBindings` use `fallbackProfile` (default `High Fallback`: up to 3 lights, `UsePreset`, Volume and environment updates enabled).
+
+URP shades only the budgeted additional lights per object. Lights beyond that budget still go through culling and `VisibleLight` array setup without shading objects, so caps should match `1 + maxAdditionalLightsCount` (or `maxAdditionalLightsCount` when the main light mode is not `PerPixel`). `LightingPerformanceSettingsEditor` reads each binding's URP asset through `QualitySettings.GetRenderPipelineAssetAt`, shows effective capacity, warns when `Max Directional Lights` exceeds it, and reports duplicate `qualityLevel` entries, unmapped levels, and assets outside the default load path.
+
+Built-in Preset Assets (in `Assets/GameJam/LiveContent/Config/Lighting/`):
+
+- `Preset_Daylight.asset`: one main directional light `Key Light` (intensity `1`, Euler angles `(50, -30, 0)`, `Soft` shadows with `shadowStrength` `0.85`), skybox `Skybox_Daylight.mat`, `Skybox` ambient at intensity `1`, `Skybox` reflection mode, fog off, and `volumeProfile` referencing `Assets/DefaultVolumeProfile.asset` (neutral default values on its components).
+- `Preset_NightMoon.asset`: two directional lights (`Moon Key` at intensity `0.45`, color temperature `9500K`, `Soft` shadows; `Moon Rim Fill` at intensity `0.2`, shadows off), skybox `Skybox_NightMoon.mat` (low-exposure dark blue procedural sky with sun disk disabled), `Trilight` ambient (fixed colors independent of skybox exposure), and blue exponential-squared fog at density `0.015`.
+
+Both presets reference project-owned skybox materials rather than Unity's shared built-in `Default-Skybox`. `Skybox_Daylight.mat` and `Skybox_NightMoon.mat` can be edited independently, and switching presets changes the sky material instead of reusing one shared material. On `Balanced`, both directional lights in `Preset_NightMoon` fit within the budget; switching to `Performant` caps the budget at 1 and keeps only `Moon Key`.
+
+Memory and Threading Policy:
+
+- Snapshot reuse: each loaded Addressables location maps to one `PresetCacheEntry` holding `Values` (created once via `preset.CreateValues()`) plus `Scratch` and `LiveStart` (each created once via `Values.CreateCompatibleInstance()`). All three instances share the same runtime type, so subclass arrays are also allocated three times and reused. A transition calls `LiveStart.CaptureFromLive(_applyContext)` once at start, then runs `Scratch.LerpFrom(entry.LiveStart, entry.Values, smooth)` and `Scratch.ApplyTo(_applyContext)` per frame without modifying `Values`.
+- Allocation boundaries: provided arrays are warmed up to capacity and subclasses write in place per the contract, steady-state and per-frame blending allocate no managed heap memory (0 B GC Alloc) and use no LINQ, Lambda closures, string concatenation, or boxing. Override stack entries `OverrideEntry` are recycled through a `Stack<OverrideEntry>` pool and instantiated only when a higher concurrent override count is first reached. Starting each non-zero-duration transition creates one linked `CancellationTokenSource` disposed in `finally`. The first load of a new `location` creates Addressables handles (then cached in the `GameAssetScope` without reloading). `EnsureLightCapacity` and `EnsurePoolCapacity` call `Array.Resize` only when required size exceeds current array length.
+- Thread ownership: snapshot capture, interpolation, and application all run on the main thread with no locks, worker threads, or Job System. `RenderSettings`, `Light`, `Volume` properties, and `DynamicGI.UpdateEnvironment()` are Unity APIs restricted to the main thread. Async asset loading is handled by Addressables handles; the main-thread frame loop only computes and applies already-cached snapshots.
+- Iteration and native writes: light parameters are value structs stored contiguously in the `Lights` array, whose length never shrinks. `ApplyTo` iterates `i < min(PoolCount, Pool.Length)` in order (O(`PoolCount`) time) and exits at the first enabled check for disabled or over-budget slots. Enabled lights write `color`, `intensity`, `transform.rotation`, and `shadowStrength` directly. `enabled`, `shadows`, `useColorTemperature`, `renderingLayerMask`, and Volume `sharedProfile`, `priority`, and `weight` are written only when their values change.
+
+Quality Scaling and Runtime Rules:
+
+- Quality change detection: the service subscribes to `IGraphicsSettingService.OnSettingsApplied` and runs a `UniTask.Delay(500, true, ...)` check every 0.5 seconds (unscaled time). The poll compares the integer `QualitySettings.GetQualityLevel()` value to cover `GraphicsSettingService.SetQualityLevel`, which does not raise `OnSettingsApplied`. Only when the quality index or computed `LightingPerformanceLimits` changes does the service update `_applyContext.Limits` and re-apply the current `_activeValues` snapshot. This does not reset the transition timer `elapsed` or reload Addressables assets.
+- Manual refresh and status queries: `ILightingService.RefreshPerformanceTier()` immediately checks and applies caps for the current `QualitySettings` level. Read-only `ActiveTierName` returns the active tier name (`LightingTierProfile.TierName`), and `CurrentLimits` returns the active `LightingPerformanceLimits` value struct for settings UI or debug display.
+- Environment lighting updates: `DynamicGI.UpdateEnvironment()` refreshes environment ambient probe data from the skybox; it does not bake lightmaps. The service calls it only on initialization, instant application (`duration <= 0.0001f`), transition completion, or when the `Skybox` material reference changes, never on every blend frame. Calls are skipped while `allowDynamicGIUpdate = false`; if the skybox changes in the meantime, `_environmentDirty` is set and one update runs after switching back to a tier that allows environment updates.
+- Priority and override stack: effective target priority is top of the override stack, then current scene preset, then startup baseline `_baselineEntry`. `_baselineEntry` captures `RenderSettings` via `CaptureFromLive` during service initialization (with all pool lights disabled) and records `SunReference` from that moment's `RenderSettings.sun`. `PushOverrideAsync(overrideID, presetRef, duration, ct)` removes entries with the same key and pushes the new preset on top; `RemoveOverrideAsync(overrideID, duration, ct)` removes all entries with that key. Blend timers advance with `Time.unscaledDeltaTime` and keep running while `timeScale = 0`.
+- Transition cancellation and supersession: transitions link the caller's `cancellationToken` with the service `_lifetimeCts.Token`. The catch filter is `!callerToken.IsCancellationRequested || _disposed`: when a transition is superseded by a newer request or cancelled by service disposal, the exception is caught internally and the method returns normally so the latest effective target owns lighting. `OperationCanceledException` reaches the caller only when the caller's own token is cancelled while the service is not disposed.
+- Shutdown disposal: `LightingService.Dispose()` is also called from `GameRuntime.DisposeOwnedObjectsSync`. It unsubscribes events and cancels `_lifetimeCts`, writes `_baselineEntry.Values` back to `RenderSettings` and pool lights using `Unrestricted` limits, unregisters from `RootHost` and destroys the `[LightingService]` root, disposes the `GameAssetScope` to release preset and settings handles, and destroys any fallback `LightingPerformanceSettings` instance created by the service itself.
+- Accessing the interface: `ILightingService` is exposed via `IGameContext.Lighting`. Inside scene lifecycles use `Context.Lighting`; inside `GameJamUIWindow` subclasses use `GameContext.Lighting`; other holders of `IGameContext` read `.Lighting` directly. Scene MonoBehaviours without injected context call `GameRuntimeBridge.TryGet(out IGameContext context)` and read `context.Lighting`.
+
+Subclass Extension Contract:
+
+1. `LightingPreset` subclass: declare `[SerializeField]` private fields with public read-only properties, and override `CreateValues()` to return your snapshot instance after calling `values.PopulateFromPreset(this)`. Do not mutate `RenderSettings` from scene MonoBehaviours.
+2. `LightingPresetValues` subclass: override `CreateCompatibleInstance()` to return a new instance of your type. Override `PopulateFromPreset` (call `base`, then copy custom fields from the preset). Override `CaptureFromLive` (call `base`, then read observable live state and reset custom fields not readable from global state to defaults so blends back to baseline stay deterministic). Override `LerpFrom` (call `base`, then interpolate custom fields into `this`) and `ApplyTo` (call `base`, then apply custom fields). Allocate custom arrays in constructors or doubling-capacity helpers, never `new` per frame.
+3. Inspector extension: `LightingPresetEditor` has `[CustomEditor(typeof(LightingPreset), true)]` and is non-sealed, so it serves `LightingPreset` and its subclasses by default. Its `CreatePreviewValues` calls `preset.CreateValues()`, so polymorphic snapshots are previewed in the Scene view automatically. To edit new serialized fields on a preset subclass, create a `LightingPresetEditor` subclass with `[CustomEditor(typeof(YourPreset), true)]`. Override `CacheProperties()` (call `base`, then cache fields via `serializedObject.FindProperty`) and `DrawExtraSections()` (call `base`, then draw with `EditorGUILayout.PropertyField`), or override individual virtual section methods such as `DrawDirectionalLightsSection`, `DrawSkyAndAmbientSection`, `DrawFogSection`, and `DrawVolumeSection`.
+
+The example below adds an ambient intensity multiplier to a preset. Preset assets are never modified; the multiplier is applied only when writing to `RenderSettings`:
+
+```csharp
+
+using UnityEngine;
+using GameJam.Rendering;
+
+[CreateAssetMenu(fileName = "LightingPreset_Overcast", menuName = "GameJam/Lighting/Custom/Overcast Preset")]
+public sealed class OvercastLightingPreset : LightingPreset
+{
+    [SerializeField, Range(0.5f, 2f)] private float ambientBoost = 1.15f;
+
+    public float AmbientBoost => ambientBoost;
+
+    public override LightingPresetValues CreateValues()
+    {
+        var values = new OvercastLightingPresetValues();
+        values.PopulateFromPreset(this);
+        return values;
+    }
+}
+
+public sealed class OvercastLightingPresetValues : LightingPresetValues
+{
+    public float AmbientBoost = 1f;
+
+    public override LightingPresetValues CreateCompatibleInstance()
+    {
+        return new OvercastLightingPresetValues();
+    }
+
+    public override void PopulateFromPreset(LightingPreset preset)
+    {
+        base.PopulateFromPreset(preset);
+        var custom = preset as OvercastLightingPreset;
+        AmbientBoost = custom != null ? custom.AmbientBoost : 1f;
+    }
+
+    public override void CaptureFromLive(LightingApplyContext ctx)
+    {
+        base.CaptureFromLive(ctx);
+        AmbientBoost = 1f;
+    }
+
+    public override void LerpFrom(LightingPresetValues start, LightingPresetValues target, float t)
+    {
+        base.LerpFrom(start, target, t);
+        t = Mathf.Clamp01(t);
+        float a = ((OvercastLightingPresetValues)start).AmbientBoost;
+        float b = ((OvercastLightingPresetValues)target).AmbientBoost;
+        AmbientBoost = Mathf.Lerp(a, b, t);
+    }
+
+    public override void ApplyTo(LightingApplyContext ctx)
+    {
+        base.ApplyTo(ctx);
+        RenderSettings.ambientIntensity = AmbientIntensity * AmbientBoost;
+    }
+}
+
+```
+
+In this example, `start` and `target` in `LerpFrom` are `LiveStart` and `Values` of the same cache entry, so service construction guarantees they are both `OvercastLightingPresetValues` and the downcast is safe. The baseline snapshot itself is a base `LightingPresetValues`; blending back to baseline runs the base `LerpFrom` and never enters this subclass method.
+
+Adding and Adjusting Scene Lighting:
+
+1. Create the preset asset: in `Assets/GameJam/LiveContent/Config/Lighting/`, use `Create > GameJam > Lighting > Lighting Preset` to create a `LightingPreset`. This folder is covered by a folder entry in the Addressables `GameJam` group, so the asset path is its runtime address and stays synced by Addressables when moved or renamed. Assign skybox and ambient fields in `Sky, Ambient & Reflections`; prefer a dedicated `Skybox/Procedural` material in this folder over editing the built-in `Default-Skybox`.
+2. Edit directional lights: in the `Directional Lights` section click `+ Add Light` to add entries. Each card exposes `Label`, `Enabled`, `Color`, `Intensity`, `Rotation`, `Shadows` (with `Shadow Strength` when not `None`), `Use Color Temperature` (with `Color Temperature (K)` when enabled), and `Rendering Layer Mask` (bitmask: `1` is layer 0, default `1`; `0` affects no rendering layers). Card buttons `Up`, `Down`, and `Remove` reorder or remove entries, and `Single Key Light` resets to one default key light (Undo supported). Pool slot order follows list order: the first enabled light within the quality budget is written to `RenderSettings.sun` as the URP main light, and remaining enabled lights become additional directional lights.
+3. Preview in the Scene view: click `Preview` in the Inspector toolbar to apply the preset through an isolated preview light pool and global `Volume`. Preview uses `LightingPerformanceLimits.Unrestricted` (no tier cap on light count) but still follows the URP pipeline asset bound to the current Editor quality level (for example, if `Performant` pipeline has main light mode `Disabled`, there is still no main light pass). Preview updates when fields change, and `Refresh` re-applies manually. `Stop & Restore` or closing the Inspector destroys preview objects and restores the `RenderSettings` captured before preview started.
+4. Bind to a scene SubScene: add `SceneLightingContext` to a root object in a lighting SubScene (built-in: `Scene_Gameplay_Light.unity` for `gameplay.lighting`) and pick the preset in `Lighting Preset`. The Inspector syncs `m_GUID` and `m_Location` to the Addressables address via `FindAssetEntry(guid, true)` (including implicit folder addresses) and displays it on the read-only `Runtime Address` row. `Lighting Blend Duration` maps to `blendDurationSeconds` (seconds, minimum `0`) and controls the blend duration under the transition cover on scene entry; `0` applies instantly. Do not type addresses by hand; leaving `Lighting Preset` empty causes `ApplySceneLightingAsync` to skip.
+5. Mount SubScenes: open `GameBootstrapConfig.asset` and find `SubScene IDs` on the parent route (such as `gameplay`) under `Scene Flow`. Each row is a dropdown of enabled routes with `Is SubScene = true`, and its right-hand `-` button removes the row. Clicking `+ Add` beside `SubScene IDs` appends the next unassigned enabled SubScene route. By default `gameplay` lists `gameplay.terrain` (terrain scene), `gameplay.proto` (feature test scene), and `gameplay.lighting` (lighting scene) in that order. SubScene routes listed in `SubScene IDs` must keep `Is Enabled` checked, or the validator reports a `missing or disabled` error. To unmount a SubScene temporarily, remove its ID from the list rather than clearing `Is Enabled`.
+6. Adjust quality caps: edit `Assets/GameJam/LiveContent/Config/Lighting/LightingPerformanceSettings.asset`. In `Quality Level Bindings`, pick a `QualitySettings` level index with `Quality Level` and set `Max Directional Lights`, `Shadow Policy` (`UsePreset` or `ForceDisableShadows`), `Apply Volume Profile`, and `Allow DynamicGI Update`. `Fallback Profile` applies to unbound quality indices. Click `Reset To Project Defaults` to restore the project's default 1/2/3 mapping (Undo with `Ctrl+Z`). Assets with the same name created in other folders via `Create > GameJam > Lighting > Lighting Performance Settings` are not loaded automatically.
+7. Scenes without a lighting SubScene: hold an `AssetRef<LightingPreset>` in the scene lifecycle and call `await Context.Lighting.SetScenePresetAsync(presetRef, this, duration, cancellationToken)` inside `OnInitializeSceneAsync`. Pass the lifecycle instance `this` as `owner`; the base class clears it with the same `this` in cleanup phase 2. Calling `ClearScenePresetAsync(this, ...)` manually as well is safe because the owner and null checks make repeat clears a no-op.
+
+Runtime Overrides and Lighting Tests in Proto:
+
+For caves, interiors, weather, or cutscenes that temporarily change lighting, use `PushOverrideAsync` and `RemoveOverrideAsync` instead of editing the scene's `SceneLightingContext`. Pass `presetRef` from a serialized `[SerializeField] AssetRef<LightingPreset>` field on business configuration or construct it at the call site with `new AssetRef<LightingPreset>(location)` (`location` is the preset's Addressables address). In the snippet, `context` is the `IGameContext` held by a lifecycle or window:
+
+```csharp
+
+using System.Threading;
+using CycloneGames.AssetManagement.Runtime;
+using Cysharp.Threading.Tasks;
+using GameJam.Rendering;
+using GameJam.Runtime;
+
+public static class LightingOverrideExample
+{
+    private const string CaveKey = "cave";
+
+    public static UniTask EnterCaveAsync(
+        IGameContext context, AssetRef<LightingPreset> presetRef, CancellationToken ct)
+    {
+        return context.Lighting.PushOverrideAsync(CaveKey, presetRef, 0.8f, ct);
+    }
+
+    public static UniTask ExitCaveAsync(IGameContext context, CancellationToken ct)
+    {
+        return context.Lighting.RemoveOverrideAsync(CaveKey, 0.8f, ct);
+    }
+}
+
+```
+
+Use distinct `overrideID` constants per system (such as `"weather"` and `"cutscene"`) so systems do not overwrite each other; reusing the same key within one system replaces the top entry. When testing cave transitions with custom presets via the `"cave"` key, verify that `LightingPerformanceSettings` allows the required light budget on each quality tier.
+
+`gameplay.proto` is a test SubScene mounted under `gameplay` and already shares the global lighting supplied by `gameplay.lighting` when entering `gameplay`, so it needs no directional light of its own. When testing features in Proto, place point or spot lights directly for local lighting tests (note `Balanced` allows 1 additional light per object in URP). To test other presets, click `Preview` on a preset asset in the Editor, or call `PushOverrideAsync` with a dedicated key at runtime and `RemoveOverrideAsync` when the test ends to restore the current scene lighting.
 ## 5. Transition Overlays
 
 `GameSceneTransitionPresenter` implements `ISceneTransitionPresenter` and manages cover visuals, progress reporting, and input locking:
