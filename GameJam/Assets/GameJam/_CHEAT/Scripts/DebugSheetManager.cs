@@ -1,12 +1,8 @@
 using System;
-using System.Reflection;
 using Cysharp.Threading.Tasks;
 using IngameDebugConsole;
 using UnityDebugSheet;
-using UnityDebugSheet.Runtime.Extensions.IngameDebugConsole;
-using UnityDebugSheet.Runtime.Extensions.Unity;
 using UnityEngine;
-using UnityEngine.UI;
 
 namespace GameJam.Cheat.Runtime
 {
@@ -17,7 +13,6 @@ namespace GameJam.Cheat.Runtime
         private DebugPage _debugPageRoot;
         private Canvas _debugCanvas;
         private CanvasGroup _debugCanvasGroup;
-        private bool _isFpsVisible = true;
 
         public static DebugSheetManager Instance { get; private set; }
 
@@ -82,36 +77,9 @@ namespace GameJam.Cheat.Runtime
                     return;
                 }
 
-                TryAddButton("Toggle FPS", () =>
-                {
-                    _isFpsVisible = !_isFpsVisible;
-                    SetFPSVisibility(_isFpsVisible);
-                });
+                ConfigureRootPage(_debugPageRoot);
 
-                var debugLogManager = FindDebugLogManager();
-                if (debugLogManager != null)
-                {
-                    TryAddPageLinkButton<IngameDebugConsoleDebugPage>("In-Game Console Debug",
-                        onLoad: x => x.page.Setup(debugLogManager));
-                }
-                else
-                {
-                    TryAddButton("In-Game Console Debug", () =>
-                        Debug.LogError("[DebugSheetManager] DebugLogManager is missing - cannot open In-Game Console Debug page."));
-                }
-
-                // Commercial, optional: the page is only offered when the package is present.
-                if (ProximaBridge.IsAvailable)
-                {
-                    TryAddPageLinkButton<ProximaDebugPage>("Proxima Remote Debug",
-                        onLoad: x => x.page.Setup(ProximaBridge.GetOrCreateInspector()));
-                }
-
-                TryAddPageLinkButton<GameJamScreenDebugPage>("Screen");
-                TryAddPageLinkButton<SystemInfoDebugPage>("System Info");
-                TryAddButton("Cheat Ping", () => GameCheat.Publish(GameCheat.Ping));
-
-                Debug.Log($"[DebugSheetManager] Buttons registered. Total cells: {_debugPageRoot.ItemInfos.Count}");
+                Debug.Log($"[DebugSheetManager] Root pages registered. Total cells: {_debugPageRoot.ItemInfos.Count}");
 
                 await FinalizeDebugCanvasInitialization();
             }
@@ -246,28 +214,31 @@ namespace GameJam.Cheat.Runtime
             return true;
         }
 
-        private void TryAddButton(string text, Action clicked)
+        internal void ConfigureRootPage(DebugPage debugPageRoot)
         {
-            try
+            if (debugPageRoot == null)
             {
-                _debugPageRoot.AddButton(text, clicked: clicked);
+                return;
             }
-            catch (Exception ex)
-            {
-                Debug.LogError($"[DebugSheetManager] Failed to add button '{text}': {ex}");
-            }
-        }
 
-        private void TryAddPageLinkButton<TPage>(string text, Action<(string pageId, TPage page)> onLoad = null)
-            where TPage : DebugPageBase
-        {
+            IGameJamDebugEntryContributor[] contributors =
+            {
+                new InGameConsoleEntryContributor(FindDebugLogManager()),
+                new FpsCounterEntryContributor(),
+                new ProximaEntryContributor(),
+                new CheatCommandEntryContributor(),
+            };
+
             try
             {
-                _debugPageRoot.AddPageLinkButton(text, onLoad: onLoad);
+                debugPageRoot.AddPageLinkButton<GameJamSystemDebugPage>("System");
+                debugPageRoot.AddPageLinkButton<GameJamDiagnosticsDebugPage>(
+                    "Diagnostics",
+                    onLoad: x => x.page.Setup(contributors));
             }
-            catch (Exception ex)
+            catch (Exception exception)
             {
-                Debug.LogError($"[DebugSheetManager] Failed to add page link button '{text}': {ex}");
+                Debug.LogError($"[DebugSheetManager] Failed to add root page links: {exception}");
             }
         }
 
@@ -280,48 +251,6 @@ namespace GameJam.Cheat.Runtime
             }
 
             return UnityEngine.Object.FindAnyObjectByType<DebugLogManager>();
-        }
-
-        // 6000.7 deprecated the FindObjectsSortMode overloads in favour of unordered lookups; earlier
-        // editors only expose the sorted form.
-        private static UnityEngine.Object[] FindOptionalObjects(Type type)
-        {
-#if UNITY_6000_7_OR_NEWER
-            return UnityEngine.Object.FindObjectsByType(type);
-#else
-            return UnityEngine.Object.FindObjectsByType(type, FindObjectsSortMode.None);
-#endif
-        }
-
-        /// <summary>
-        /// FPSCounter is an optional diagnostic component, resolved by reflection so a build without
-        /// CycloneGames.Utility simply loses the toggle instead of logging errors.
-        /// </summary>
-        private void SetFPSVisibility(bool isVisible)
-        {
-            Type fpsType = Type.GetType("CycloneGames.Utility.Runtime.FPSCounter, CycloneGames.Utility.Runtime")
-                           ?? Type.GetType("CycloneGames.Utility.Runtime.FPSCounter, Assembly-CSharp");
-            if (fpsType == null) return;
-
-            UnityEngine.Object[] counters = FindOptionalObjects(fpsType);
-            if (counters.Length == 0) return;
-
-            try
-            {
-                MethodInfo setter = fpsType.GetMethod(
-                    "SetVisible", BindingFlags.Public | BindingFlags.Instance,
-                    null, new[] { typeof(bool) }, null);
-                if (setter == null)
-                {
-                    return;
-                }
-
-                foreach (UnityEngine.Object counter in counters) setter.Invoke(counter, new object[] { isVisible });
-            }
-            catch (Exception)
-            {
-                // Optional diagnostic component: silently disabled.
-            }
         }
 
         private async UniTask FinalizeDebugCanvasInitialization()

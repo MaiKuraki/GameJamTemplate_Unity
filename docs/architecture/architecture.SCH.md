@@ -439,19 +439,29 @@ public static class LightingOverrideExample
 
 `GameJam.Cheat.Runtime` 程序集没有配置 `defineConstraints` 条件编译，它在所有构建中都会正常编译，但只有在 `ENABLE_CHEAT` 存在时它的 Prefab 才会被实例化。这样做的好处是关闭 Cheat 时 Prefab 上的脚本引用仍然有效，不会因为程序集未编译而产生缺失脚本组件，Addressables 组也不需要临时移除条目。
 
-`debugsheetmanager` 对应 Prefab 上挂载的 `DebugSheetManager` 负责在 DebugSheet 首页注册调试入口按钮（FPS 显示开关、In-Game Console 页面链接、屏幕设置页、系统信息页以及 Cheat 命令测试）。如需永久关闭其中某个面板，在 `GameBootstrapConfig.foundationEntries` 中取消勾选对应条目的 `Is Enabled` 即可。
+`debugsheetmanager` 对应 Prefab 上挂载的 `DebugSheetManager` 把 DebugSheet 首页组织为两个分组入口，而不是把工具按钮直接平铺在首页：
+
+- `System`：打开 `GameJamSystemDebugPage`，下设 `Display`（包含 `Screen` 与 `Quality Settings`）、`System Info` 和 `Application`。
+- `Diagnostics`：打开 `GameJamDiagnosticsDebugPage`。各诊断工具通过 `IGameJamDebugEntryContributor` 向该页贡献入口，不再硬编码在根页面上：
+  - `In-Game Console`：打开 `IngameDebugConsoleDebugPage` 的页面链接，绑定 foundation 加载的 `DebugLogManager`（若 `DebugLogManager` 不存在则显示提示按钮）。
+  - `FPS Counter`：开关控件（Switch），通过 `FpsCounterBridge` 直接读写运行中 `FPSCounter` 组件的可见性。`FPSCounter` Prefab 默认初始为隐藏，因此开关初始为关，且外部修改可见性后重开页面不会出现状态不同步。
+  - `Proxima Remote Debug`：仅在安装了 Proxima 包（`ProximaBridge.IsAvailable`）时贡献。
+  - `Cheat Ping`：发布一次测试用 Cheat 命令。
+  - `Reload Debug Sheet`：刷新所有已打开调试页显示的数据。
+
+如需永久关闭某个调试 Prefab，在 `GameBootstrapConfig.foundationEntries` 中取消勾选对应条目的 `Is Enabled` 即可。
 
 ### 9.3 调试日志面板与日志桥接
 
 业务代码写日志使用 `CycloneGames.Logging` 的 `LogChannel`（项目内通用门面为 `GameJamLog.Channel`）。日志后端由 `CycloneGames.Logging.Unity` 在 `BeforeSceneLoad` 阶段自动初始化，业务代码不需要手动调用 `LoggingBootstrap.Initialize()`。
 
-在游戏内查看日志有两种方式：点击屏幕上的 IngameDebugConsole 悬浮入口，或者在 DebugSheet 首页点击 `In-Game Console Debug` 打开日志页面。两者底层都读取同一个 `DebugLogManager` 实例的数据。
+在游戏内查看日志有两种方式：点击屏幕上的 IngameDebugConsole 悬浮入口，或者在 DebugSheet 中依次进入 `Diagnostics` → `In-Game Console` 打开日志页面。两者底层都读取同一个 `DebugLogManager` 实例的数据。
 
-在 Editor 下有一个额外的桥接组件 `IngameDebugConsoleLogBridgeSink`：
+在 Editor 下由 `IngameDebugConsoleLogBridgeSink` 把日志镜像进该实例：
 
-- 原因：`CycloneGames.Logging.Unity` 在 Editor 下默认使用内部的 `EditorConsoleWriter` 直接写入 Unity 编辑器 Console（以支持双击跳转源文件行号），这条路径不会调用 `Debug.Log`，因此不会触发 `Application.logMessageReceivedThreaded`。而 `IngameDebugConsole` 只订阅这个系统事件，收不到被内部桥截走的日志。
-- 工作方式：`DebugSheetManager` 在 Editor 启动时通过公开的 `ILogSink` 接口把一个镜像 Sink 注册到当前 `LogPipeline`。该 Sink 只接收带有有效源文件路径和行号的日志（即会被内部桥截走的那部分日志），格式化后放进一个有容量上限（2048 条）的队列，在主线程限量调用 `DebugLogManager.Instance.ReceivedLog` 交给日志面板。
-- 不重复的原因：Sink 内部不再调用 `Debug.Log`，所以 Unity 编辑器 Console 里的日志保持 1 份且双击跳转正常；没有源文件行号的日志会被包内部逻辑放行到标准 `Debug.LogFormat` 流，镜像 Sink 直接跳过这部分日志避免补发两次。退出 Play 或停机时 `DebugSheetManager.OnDestroy` 会从管道移除并释放该 Sink。
+- 原因：`CycloneGames.Logging.Unity` 在 Editor 下会把带源码位置的日志通过内部 `EditorConsoleWriter` 直接写入 Unity 编辑器 Console（以支持双击跳转源文件行号），这条路径不会调用 `Debug.Log`，因此不会触发 `Application.logMessageReceivedThreaded`。而 `IngameDebugConsole` 只订阅这个系统事件，收不到被内部桥截走的日志。
+- 工作方式：`DebugSheetManager` 在 Editor 启动时把一个 `ILogSink` 镜像注册到启动引导拥有的 `LogPipeline`。只有当内部 Editor Writer 可用，且日志源路径能解析到项目根目录或已注册包根目录下的真实文件（行号大于 0）时，Sink 才镜像该条日志。格式化后的字符串副本进入有容量上限（2048 条，溢出丢最旧）的队列，在主线程通过 UniTask（`PlayerLoopTiming.Update`，每帧最多 256 条）调用该 `DebugLogManager` 实例的 `ReceivedLog`。
+- 不重复的原因：镜像日志直接推给 `ReceivedLog`，不再调用 `Debug.Log`，Unity 编辑器 Console 里的日志保持 1 份且双击跳转正常。走回退分支的日志（路径为空、行号非正数、文件不存在或不在允许目录、内部 Writer 不可用）会被镜像 Sink 跳过，只经由包内部的 `Debug.LogFormat` 和 `Application.logMessageReceivedThreaded` 到达面板 1 次。镜像条目带有项目相对路径的 `(at path:line)` 堆栈文本，在 Editor 中右键点击即可打开对应脚本。退出 Play 或停机时 `DebugSheetManager.OnDestroy` 会从管道移除并以幂等方式释放该 Sink。
 - Player 包中不编译也不挂载该 Sink：Player 包中日志本来就走 `Debug.LogFormat` 标准流，`IngameDebugConsole` 直接就能收到。
 
 ## 10. 停机流程

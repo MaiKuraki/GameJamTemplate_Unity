@@ -438,19 +438,29 @@ The default foundation entries are:
 
 `GameJam.Cheat.Runtime` does not use `defineConstraints`, so it compiles in every build. When Cheat is disabled, its prefabs are simply never instantiated. Because the assembly is still compiled, prefabs never end up with missing script components and Addressables entries do not need to be stripped from groups.
 
-The `DebugSheetManager` component on the `debugsheetmanager` prefab registers the DebugSheet home page buttons (FPS visibility toggle, In-Game Console page link, Screen settings page, System Info page, and a test cheat command button). To disable one panel permanently, uncheck `Is Enabled` on its entry in `GameBootstrapConfig.foundationEntries`.
+The The `DebugSheetManager` component on the `debugsheetmanager` prefab organizes the DebugSheet home page into two hub links:
+
+- `System`: opens `GameJamSystemDebugPage`, which links to `Display` (`GameJamDisplayDebugPage`, containing `Screen` and `Quality Settings`), `System Info`, and `Application`.
+- `Diagnostics`: opens `GameJamDiagnosticsDebugPage`. Diagnostic tools contribute entries through `IGameJamDebugEntryContributor` rather than being hardcoded on the root page:
+  - `In-Game Console`: page link to `IngameDebugConsoleDebugPage` for the foundation-owned `DebugLogManager` (shows a fallback button if `DebugLogManager` is absent).
+  - `FPS Counter`: a switch that reads and sets visibility directly on the live `FPSCounter` component via `FpsCounterBridge`. The `FPSCounter` prefab starts hidden, so the switch starts off and stays synchronized with external visibility changes.
+  - `Proxima Remote Debug`: only contributed when Proxima is installed (`ProximaBridge.IsAvailable`).
+  - `Cheat Ping`: publishes a test cheat command.
+  - `Reload Debug Sheet`: refreshes the displayed items of all open debug pages.
+
+To disable a debug prefab permanently, uncheck `Is Enabled` on its entry in `GameBootstrapConfig.foundationEntries`.
 
 ### 9.3 In-Game Log Panels and the Editor Log Bridge
 
 Business code writes logs with `LogChannel` from `CycloneGames.Logging` (the project facade is `GameJamLog.Channel`). The logging backend is initialized automatically by `CycloneGames.Logging.Unity` at `BeforeSceneLoad`; business code should not call `LoggingBootstrap.Initialize()` manually.
 
-To view logs in-game, click the IngameDebugConsole on-screen button or open `In-Game Console Debug` from the DebugSheet home page. Both read from the same `DebugLogManager` instance.
+To view logs in-game, click the IngameDebugConsole on-screen popup button or open `Diagnostics` and then `In-Game Console` in the DebugSheet. Both read from the same `DebugLogManager` instance.
 
-In the Editor, an extra component `IngameDebugConsoleLogBridgeSink` bridges logs into that manager:
+In the Editor, `IngameDebugConsoleLogBridgeSink` mirrors logs into that manager:
 
-- Why it is needed: in the Editor, `CycloneGames.Logging.Unity` writes directly to Unity's internal Console via `EditorConsoleWriter` to support double-click file and line navigation. That path bypasses `Debug.Log` and does not raise `Application.logMessageReceivedThreaded`, which is the only event `IngameDebugConsole` subscribes to.
-- How it works: at startup in the Editor, `DebugSheetManager` registers an `ILogSink` implementation onto the current `LogPipeline` through the public `RegisterSink` API. The sink receives only events with a source file path and line number (the ones intercepted by the internal writer), formats them into a bounded queue (maximum 2048 items), and drains them on the main thread in batches to `DebugLogManager.Instance.ReceivedLog`.
-- Why there is no duplication: the sink does not call `Debug.Log`, so Unity's Editor Console shows one entry per log with its working hyperlink. Events without source path or line number fall back to the package's standard `Debug.LogFormat` path and are skipped by the sink so they are not delivered twice. `DebugSheetManager.OnDestroy` removes and disposes the sink when leaving Play or shutting down.
+- Why it is needed: in the Editor, `CycloneGames.Logging.Unity` writes source-located entries directly to Unity's internal Console via `EditorConsoleWriter` to support double-click file and line navigation. That path bypasses `Debug.Log` and does not raise `Application.logMessageReceivedThreaded`, which is the event `IngameDebugConsole` subscribes to.
+- How it works: at startup in the Editor, `DebugSheetManager` registers an `ILogSink` implementation onto the bootstrap-owned `LogPipeline`. A sink mirrors an event only when the internal Editor writer is active and the event's source path resolves to an existing file under the project root or a registered package root (with a positive line number). Formatted strings are copied into a bounded queue (maximum 2048 items, oldest dropped on overflow) and drained on the main thread via UniTask (`PlayerLoopTiming.Update`, at most 256 items per frame) by calling `ReceivedLog` on that `DebugLogManager` instance.
+- Why there is no duplication: mirrored entries are pushed straight to `ReceivedLog` without calling `Debug.Log`, so Unity's Editor Console keeps one entry with its double-click link. Fallback events (missing path, non-positive line, missing or disallowed file, or inactive internal writer) are skipped by the sink and reach the console once through `Debug.LogFormat` and `Application.logMessageReceivedThreaded`. Mirrored entries include a project-relative `(at path:line)` stack trace so right-clicking an item opens the script in the Editor. `DebugSheetManager.OnDestroy` removes the sink and disposes it idempotently.
 - In player builds: this sink is excluded by `#if UNITY_EDITOR`. Player builds already write through `Debug.LogFormat`, so `IngameDebugConsole` receives logs directly.
 
 ## 10. Shutdown Sequence
