@@ -37,7 +37,7 @@
 
 1. 资源初始化：`GameAssetPackageHost.InitializeAsync` 创建私有 `AddressablesModule` 并调用 `InitializeAsync(AssetCacheTuning.Automatic)`，随后创建并初始化默认包 `DefaultPackage`，最后启动缓存保留调度器（默认每 30 秒检查一次闲置资源，闲置超过 180 秒的资源被释放）。
 2. 组装 `SceneFlow` 端口：
-   - 创建 `GameSceneCatalog`，合并默认路由与 `GameBootstrapConfig.sceneRoutes`（相同 Scene ID 以配置中的项覆盖默认项；重复 ID、空 ID、空 `SceneRef` 和无效子场景引用会在启动时报错）；
+   - 创建 `GameSceneCatalog`，仅根据 `GameBootstrapConfig.sceneRoutes` 构建场景目录（单数据源，不在运行时合并 C# 硬编码路由；空表、重复 ID、空 ID、空 `SceneRef` 和无效子场景引用会在启动时报错）；
    - 创建 `GameSceneLeaseProvider`（内部委托 `AssetManagementSceneLeaseProvider`，把逻辑 Scene ID 映射为资源地址和标签，场景始终以 Additive 模式加载并在加载完成后激活）；
    - 创建 `PersistentSceneProvider`（模式为 `RuntimeEmpty`）和 `SceneRootHost`；
    - 创建 `SceneLifecycleBinder`（为每个 Scene ID 维护一个委托槽位，重复绑定到同一槽位时替换内部引用，停机时清空引用而不注销槽位本身）；
@@ -53,13 +53,13 @@
    6. `GameFoundationHost.InitializeAsync`：按拓扑顺序实例化 `FoundationEntries` 并全部注册进常驻场景（见 [9.1 常驻基础根](#91-常驻基础根)）；
    7. 创建 `GameUIService`（绑定 `UIRoot`、窗口资源 Provider、`UINavigationService` 和上下文 Binder），创建 `NotificationService`、获取 `VideoPlayer`（`UnityVideoProvider`）并创建应用级 `Timeline`；
    8. 创建 `GameFlowService` 与 `GameSceneTransitionPresenter`，预实例化 Simple 和 GridWipe 两个转场遮罩并保持隐藏，然后通过 `PresenterBinder.Bind` 绑定转场 Presenter；
-   9. 通过 `RegisterSceneLifecycle` 注册内置的 `Splash`、`Title`、`Gameplay` 三个生命周期类；
+   9. 通过 `RegisterSceneLifecycle` 注册生命周期：为 `LaunchStages` 中每个 Splash 阶段的场景 ID 注册 `SplashSceneLifecycle`，并为 `TitleSceneID` 和 `GameplaySceneID` 注册 `TitleSceneLifecycle` 与 `GameplaySceneLifecycle`；
    10. 依次调用 `IGameRuntimeExtension.Configure(IGameContext)` 执行外部扩展，设置 `_initialized = true`。
-5. 运行启动阶段：`app.RunAsync` 按 `GameApplication.CreateLaunchStages` 创建并执行 `ILaunchStage` 列表。
-   - 当 `config.InitialSceneID` 非空时，只执行一个 `SceneSwitchLaunchStage(InitialSceneID)` 直达目标场景。
-   - 默认情况下先执行 `SplashLaunchStage`（`EnableSplash` 为 `false` 时跳过），再执行 `SceneSwitchLaunchStage(TitleSceneID, SceneTransitionStyle.Simple)`。
-   - `SplashLaunchStage` 先调用 `IGameFlow.SwitchToAsync(splashID, SceneTransitionStyle.None)` 切到 Splash。Splash 路由默认使用 `None` 样式，即无转场动画直接切换。这次切换返回 `Succeeded` 后，`GameFlowService` 立即调用一次性的 `ReleaseBootstrapSceneAsync()` 卸载 `Scene_Launch`。
-   - 场景切换完成、`SceneFlow` 回到空闲状态后，`SplashLaunchStage` 调用 `SplashSceneLifecycle.PresentAsync` 驱动 Splash 展示计时（默认 3 秒，使用 `Time.unscaledDeltaTime`，可通过配置的确认输入跳过）。注意这一步在生命周期回调之外执行，避免在 `Commit` 状态下重入切换。
+5. 运行启动阶段：`app.RunAsync` 通过 `GameApplication.CreateLaunchStages` 把 `GameBootstrapConfig.launchStages` 数组按顺序映射为 `ILaunchStage` 列表，交给 `GameLaunchPipeline` 串行执行（跳过 `IsEnabled` 为 `false` 的阶段）。默认配置为两步：`Splash`（场景 ID `splash`）和 `SwitchScene`（场景 ID `title`，样式 `Simple`）。数组为空、某项 Scene ID 为空或类型未知时启动报错。
+   - `Splash` 类型的条目映射为 `SplashLaunchStage(sceneID, isEnabled)`；`SwitchScene` 类型的条目映射为 `SceneSwitchLaunchStage(sceneID, transitionStyle, isEnabled)`。启动顺序和启用开关完全由 `launchStages` 列表统一表达。
+   - `SplashLaunchStage` 先调用 `IGameFlow.SwitchToAsync(sceneID, SceneTransitionStyle.None)` 切到该阶段指定的 Splash 场景。这次切换返回 `Succeeded` 后，`GameFlowService` 立即调用一次性的 `ReleaseBootstrapSceneAsync()` 卸载 `Scene_Launch`。
+   - 场景切换完成、`SceneFlow` 回到空闲状态后，`SplashLaunchStage` 调用 `SplashSceneLifecycle.PresentAsync` 驱动 Splash 展示计时（`SplashDurationSeconds` 默认 3 秒，使用 `Time.unscaledDeltaTime`，是否允许确认输入跳过由 `SplashSkippable` 控制）。注意这一步在生命周期回调之外执行，避免在 `Commit` 状态下重入切换。
+   - `SceneSwitchLaunchStage` 调用 `GameFlowService.SwitchToAsync(sceneID, transitionStyle)` 切换到指定场景。返回非 `Succeeded` 时抛出异常进入启动失败清理；全部阶段执行完毕后 `GameBootstrap` 进入 `Ready` 状态。
    - 最后执行 Title 切换，`TitleSceneLifecycle.OnInitializeAsync` 在遮罩下打开 `UIWindowTitle`，随后流程揭开遮罩。
 6. 完成启动：所有启动阶段执行完且 `LifetimeToken` 未取消时，`GameBootstrap` 状态置为 `Ready`，`ReadyTask` 完成。此后业务通过 `IGameFlow` 自由导航。
 
@@ -313,14 +313,14 @@ Unity 的 `SceneManager.SetActiveScene` 在传入的场景已经是 Active Scene
 如果新场景只需要按配置加载子场景和预加载资源，不需要专门写生命周期类，按下面步骤操作：
 
 1. 在 `Assets/GameJam/LiveContent/Scenes/` 下创建或放置你的 `.unity` 场景文件，并确保它已加入 Addressables（加入覆盖该目录的分组或单独添加条目）。
-2. 在 Project 窗口选中 `Assets/GameJam/BuiltIn/Config/GameBootstrapConfig.asset`，在 Inspector 的 `Scene Routes` 数组末尾点击 `+` 新增一项。
-3. 填写该路由的字段：
-   - `Scene ID`：逻辑标识，例如 `"level1"`（项目中引用的字符串尽量在 `GameSceneIDs.cs` 中定义常量后使用）。
-   - `Scene`：点击 `SceneRef` 字段的选择器，选中刚才的场景文件（建议用配置 Inspector 里的选择方式填入位置与 GUID）。
-   - `Transition Style`：切换进入该场景时使用的遮罩（`Simple`、`GridWipe` 或 `None`）。
-   - `Sub Scene IDs`：需要一起加载的子场景路由 ID 列表（子场景本身也应作为 `Is Sub Scene` 勾选的路由存在于路由表中）。
-   - `Preload Locations`：遮罩揭开前需要预加载的资源地址列表（选填）。
-   - `Is Sub Scene` 保持不勾选，`Is Enabled` 勾选。
+2. 在 Project 窗口选中 `Assets/GameJam/BuiltIn/Config/GameBootstrapConfig.asset`。它使用自定义 Inspector（`GameJam/Assets/GameJam/Editor/InspectorDrawer/GameBootstrapConfigEditor.cs`，基于 UIFramework 的 `InspectorUiUtility` 绘制），按模块折叠并实时显示校验徽标（`VALID`、`N WARN` 或 `N ERROR`）。最快的方式是在 `Scene Flow` -> `Scene Routes` 顶部的 `Quick Add Scene` 框里直接拖入（或选择）`.unity` 场景资产，一步生成完整路由并自动展开；也可以点击 `+ Add Route` 手动新增。
+3. 填写或核对路由卡片字段：
+   - `Scene`：包自带的 `SceneRef` 选择器。选中 `SceneAsset` 后会自动调用包的 `AssetRefLocationResolverRegistry` 把下方 `Runtime Location` 填好，不会留空。`Runtime Location` 仍可手动改写成自定义地址。
+   - `Scene ID`：逻辑标识，例如 `"level1"`（项目中引用的字符串尽量在 `GameSceneIDs.cs` 中定义常量后使用）。若为空，选好场景时会自动按文件名生成建议值（如 `Scene_Level1` 生成 `level1`，重名自动加数字后缀）；已有值时也可点右侧 `Suggest` 按钮按场景文件名重新生成。
+   - `Is Enabled` 保持勾选，`Is SubScene` 保持不勾选。
+   - `Transition Style`：切换进入该场景时使用的遮罩（`Simple`、`GridWipe` 或 `None`）。子场景卡片摘要会显示 `used by:` 哪些主场景引用了它。
+   - 展开卡片内的 `Load Labels & Preload`：`Bucket`、`Tag`、`Owner` 留空即走默认标签（底部一行 `Effective Labels` 集中显示实际生效值）；`SubScene IDs` 每行都是下拉框，只能从启用的子场景路由里选，点右侧 `+ Add` 自动填入下一个未挂载的子场景路由，不需要手输 ID；`Preload Locations` 为选填的预加载地址列表。
+   - 卡片上的报错或警告会直接指出问题（例如重复 `Scene ID`、两个路由引用同一个 `.unity` 文件、`Runtime Location` 路径与所选场景不一致或指向不存在文件、子场景未勾选 `Is SubScene` 等）。
 4. 在业务代码中发起切换：
 
 ```csharp
@@ -508,25 +508,26 @@ namespace GameJam.UI.Window
 需要跨场景一直存在的服务 MonoBehaviour（如全局音频管理器、全局对象池宿主）适合注册为常驻基础根：
 
 1. 把该 MonoBehaviour 做成 Prefab 并加入 Addressables。
-2. 打开 `GameBootstrapConfig.asset`，在 `Foundation Entries` 中新增一项并配置：
+2. 打开 `GameBootstrapConfig.asset`，展开 `Foundation Roots` 模块，点击 `+ Add Entry` 新增一项并展开卡片配置：
    - `Entry ID`：唯一字符串 ID（例如 `"audio_manager"`），供依赖它的其他条目在 `Depends On IDs` 中引用。
-   - `Prefab`：选择刚创建的 Prefab 资产引用。
-   - `Depends On IDs`：它必须在哪些基础根之后再创建（例如需要 EventSystem 时填 `"eventsystem"`，多个依赖用英文逗号分隔）。留空表示无依赖。
+   - `Prefab`：选择刚创建的 Prefab 资产引用，确认下方 `Runtime Location` 非空。
+   - `Depends On IDs`：它必须在哪些基础根之后再创建（例如需要 EventSystem 时填 `"eventsystem"`，多个依赖用英文逗号分隔；也可点击右侧 `Pick` 从现有条目下拉追加）。留空表示无依赖。Inspector 会按当前 Editor 的 `ENABLE_CHEAT` 状态检测活跃条目的重复 ID、循环依赖和依赖缺失，并按 `Required` 区分显示错误还是警告。
    - `Is Enabled`：是否启用该条目（默认勾选）。
    - `Required`：勾选时若依赖缺失或加载失败会终止启动并报错；不勾选时遇到失败只记录警告并跳过该条目（后续依赖它的可选条目也会跳过）。对非核心可选工具建议不勾选。
    - `Requires Cheat`：勾选后该条目只在 `ENABLE_CHEAT` 宏开启时创建。给普通业务常驻服务使用时保持不勾选。
 
-### 11.4 配置转场、Splash 与初始场景
+### 11.4 配置启动阶段、转场与场景角色
 
-在 `GameBootstrapConfig.asset` 中可以直接调整以下启动与转场参数：
+在 `GameBootstrapConfig.asset` 自定义 Inspector 的 `Scene Flow` 和 `Transition Presentation` 模块中可以直接调整以下启动与转场参数：
 
-- `Initial Scene ID`：如果填写非空的 Scene ID（如 `"gameplay"` 或 `"title"`），启动时跳过 Splash 和默认 Title 流程，直接切换到该场景。留空时走 Splash -> Title 默认流程。
-- `Enable Splash`、`Splash Duration Seconds`、`Splash Skippable`：分别控制 Splash 是否启用、展示时长（秒，默认 3）和是否允许按键跳过。
-- `Splash Scene ID`、`Title Scene ID`、`Gameplay Scene ID`：指定项目内 Splash、标题和玩法场景对应的逻辑 Scene ID，`StartGameAsync` 和 `ReturnToTitleAsync` 会使用这里的值。
-- `Simple Enter Duration` / `Simple Exit Duration`：Simple 遮罩淡入和淡出时长（秒，默认均为 `0.25`）。
-- `Grid Wipe Enter Duration` / `Grid Wipe Exit Duration`：GridWipe 铺满全屏和揭开的时间（秒，默认均为 `0.5`）。
-- `Grid Wipe Loading Delay`：GridWipe 全黑后、业务场景开始切换前额外停留的展示延迟（秒，默认 `1`）。
-- `Transition Sorting Order`：两个转场遮罩共用的 Canvas 排序值（默认 `9000`，必须满足 `0 < 值 < 10000`）。
+- `Launch Stages`（位于 `Scene Flow`）：启动阶段列表，上方会绘制节点流向预览图（`Start` -> 各阶段卡片 -> `Ready`，禁用阶段灰显为 `(off)`）。每项配置 `Stage Kind`（`Splash` 或 `SwitchScene`）、`Scene ID`（可点 `Pick` 从启用的主场景路由中选择）、`SwitchScene` 阶段的 `Transition Style` 和 `Is Enabled`。用 `+ Add Splash`、`+ Add Switch` 追加阶段，`Move Up` / `Move Down` 调顺序，`Reset Default` 恢复默认两阶段。开发时想直接进 Gameplay，取消勾选 Splash 阶段并把 Switch 阶段的 `Scene ID` 选为 `gameplay` 即可。
+- `Title Scene ID` 与 `Gameplay Scene ID`（位于 `Core Navigation Roles` 下）：运行时导航角色（`ReturnToTitleAsync` 和切换失败自动回退用 `Title`，`StartGameAsync` 用 `Gameplay`），不参与启动阶段顺序。
+- `Duration (Seconds)` 与 `Skippable`（位于 `Splash Presentation` 下）：`SplashLaunchStage` 的展示时长（秒，默认 3）与是否允许确认输入跳过。只有启动列表里存在启用的 `Splash` 阶段时才会生效。
+- `Scene Routes`（位于 `Scene Flow` 内的同名折叠列表）：唯一的场景目录数据源，列出全部主场景与 `Is SubScene` 子场景路由，运行时不做任何隐藏合并。子场景卡片摘要会显示 `used by:` 哪些主场景引用了它，方便核对父子归属。
+- `Simple Enter Duration` / `Simple Exit Duration`（位于 `Transition Presentation`）：Simple 遮罩淡入和淡出时长（秒，默认均为 `0.25`）。
+- `GridWipe Enter Duration` / `GridWipe Exit Duration`（位于 `Transition Presentation`）：GridWipe 铺满全屏和揭开的时间（秒，默认均为 `0.5`）。
+- `GridWipe Loading Delay`（位于 `Transition Presentation`）：GridWipe 全黑后的展示延迟（秒，默认 `1`）。
+- `Transition Sorting Order`（位于 `Transition Presentation`）：两个转场遮罩共用的 Canvas 排序值（默认 `9000`，建议满足 `0 < 值 < 10000`）。越界时 Inspector 显示警告和实际层叠区间，点击旁边的 `Reset` 可一键恢复 `9000`。
 
 单次调用想临时指定转场样式时，直接给 `IGameFlow` 的方法传第二个参数：
 

@@ -13,6 +13,38 @@ namespace GameJam.AOT
         GridWipe = 3,
     }
 
+    public enum GameLaunchStageKind
+    {
+        Splash = 0,
+        SwitchScene = 1,
+    }
+
+    [Serializable]
+    public sealed class GameLaunchStageEntry
+    {
+        [SerializeField] private GameLaunchStageKind kind = GameLaunchStageKind.SwitchScene;
+        [SerializeField] private string sceneID = string.Empty;
+        [SerializeField] private SceneTransitionStyle transitionStyle = SceneTransitionStyle.Default;
+        [SerializeField] private bool isEnabled = true;
+
+        public GameLaunchStageEntry()
+        {
+        }
+
+        public GameLaunchStageEntry(GameLaunchStageKind kind, string sceneID, SceneTransitionStyle transitionStyle = SceneTransitionStyle.Default, bool isEnabled = true)
+        {
+            this.kind = kind;
+            this.sceneID = sceneID ?? string.Empty;
+            this.transitionStyle = transitionStyle;
+            this.isEnabled = isEnabled;
+        }
+
+        public GameLaunchStageKind Kind => kind;
+        public string SceneID => sceneID;
+        public SceneTransitionStyle TransitionStyle => transitionStyle;
+        public bool IsEnabled => isEnabled;
+    }
+
     [Serializable]
     public sealed class GameSceneRoute
     {
@@ -118,6 +150,15 @@ namespace GameJam.AOT
 
     public static class GameSceneDefaults
     {
+        public static GameLaunchStageEntry[] CreateLaunchStages()
+        {
+            return new[]
+            {
+                new GameLaunchStageEntry(GameLaunchStageKind.Splash, GameSceneIDs.Splash, SceneTransitionStyle.None),
+                new GameLaunchStageEntry(GameLaunchStageKind.SwitchScene, GameSceneIDs.Title, SceneTransitionStyle.Simple),
+            };
+        }
+
         public static GameSceneRoute[] CreateSceneRoutes()
         {
             var splash = new GameSceneRoute(

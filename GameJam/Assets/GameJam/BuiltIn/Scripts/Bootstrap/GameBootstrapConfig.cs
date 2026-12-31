@@ -7,6 +7,7 @@ namespace GameJam.AOT
     /// Authoring-time composition inputs for <see cref="GameBootstrap"/>. Stored as a ScriptableObject asset referenced by
     /// the GameBootstrap component in Scene_Launch (not Resources, not Addressables), while prefab/scene references inside it use
     /// <see cref="AssetRef{T}"/> and <see cref="SceneRef"/> locations so Addressables bundles are not duplicated.
+    /// Grouping and validation are provided by GameBootstrapConfigEditor.
     /// </summary>
     [CreateAssetMenu(fileName = "GameBootstrapConfig", menuName = "GameJam/Bootstrap Config")]
     public sealed class GameBootstrapConfig : ScriptableObject
@@ -15,17 +16,17 @@ namespace GameJam.AOT
         /// <summary>Exclusive upper bound for transition overlays: debug consoles start at 10000 (IngameDebugConsole) / 10001 (DebugSheetCanvas).</summary>
         public const int MaxTransitionSortingOrderExclusive = 10000;
 
-        [Header("Scene Flow")]
-        [SerializeField] private string splashSceneID = GameSceneIDs.Splash;
+        [Tooltip("Ordered startup stages run by GameLaunchPipeline. Splash stages use SplashLaunchStage; SwitchScene stages use SceneSwitchLaunchStage.")]
+        [SerializeField] private GameLaunchStageEntry[] launchStages = GameSceneDefaults.CreateLaunchStages();
+        [Tooltip("Interactive title route ID used by ReturnToTitleAsync and transition failure recovery.")]
         [SerializeField] private string titleSceneID = GameSceneIDs.Title;
+        [Tooltip("Default gameplay route ID used by StartGameAsync and Gameplay lifecycle registration.")]
         [SerializeField] private string gameplaySceneID = GameSceneIDs.Gameplay;
-        [SerializeField] private string initialSceneID = string.Empty;
-        [SerializeField] private bool enableSplash = true;
         [SerializeField, Min(0f)] private float splashDurationSeconds = 3f;
         [SerializeField] private bool splashSkippable = true;
+        [Tooltip("Complete scene catalog. Every route used by SceneFlow or SubScenes must be listed here.")]
         [SerializeField] private GameSceneRoute[] sceneRoutes = GameSceneDefaults.CreateSceneRoutes();
 
-        [Header("Transition Presentation")]
         [SerializeField] private AssetRef<GameObject> simpleTransitionPrefab =
             new AssetRef<GameObject>("Assets/GameJam/LiveContent/Prefabs/Transition/Transition_Simple.prefab");
         [SerializeField] private AssetRef<GameObject> gridWipeTransitionPrefab =
@@ -38,26 +39,20 @@ namespace GameJam.AOT
         [Tooltip("Shared root Canvas sortingOrder for Simple and GridWipe overlays. Must be > 0 (above UIFramework root Canvas) and < 10000 (below debug consoles so logs stay reachable during a stall).")]
         [SerializeField] private int transitionSortingOrder = DefaultTransitionSortingOrder;
 
-        [Header("Persistent Foundation Roots")]
         [SerializeField] private GameFoundationEntry[] foundationEntries = GameSceneDefaults.CreateFoundationEntries();
 
-        [Header("UI Window Locations")]
         [Tooltip("Optional overrides for window configuration addresses. Unlisted window IDs use the default Prefabs/UI/Window/{windowID}_Config.asset convention.")]
         [SerializeField] private GameUIWindowLocationEntry[] uiWindowLocationOverrides;
 
-        [Header("Hot Update Entry Seam")]
         [SerializeField] private string hotUpdateAssemblyName = "GameJam.HotUpdate";
         [SerializeField] private string hotUpdateEntryTypeName = "GameJam.HotUpdate.Entry.GameJamApplicationEntry";
 
-        [Header("Memory Reclaim")]
         [Tooltip("Resources.UnloadUnusedAssets runs every N transitions (or immediately when explicitly requested). Idle handles are trimmed on every transition.")]
         [SerializeField, Min(1)] private int reclaimUnusedAssetsEveryTransitions = 8;
 
-        public string SplashSceneID => splashSceneID;
+        public GameLaunchStageEntry[] LaunchStages => launchStages;
         public string TitleSceneID => titleSceneID;
         public string GameplaySceneID => gameplaySceneID;
-        public string InitialSceneID => initialSceneID;
-        public bool EnableSplash => enableSplash;
         public float SplashDurationSeconds => splashDurationSeconds;
         public bool SplashSkippable => splashSkippable;
         public GameSceneRoute[] SceneRoutes => sceneRoutes;

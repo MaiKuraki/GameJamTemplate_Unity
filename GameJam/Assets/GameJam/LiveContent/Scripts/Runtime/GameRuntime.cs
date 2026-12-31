@@ -418,8 +418,16 @@ namespace GameJam.Runtime
         private void RegisterBuiltInSceneLifecycles()
         {
             var builtIns = new Dictionary<string, ISceneLifecycle>(StringComparer.Ordinal);
-            if (!string.IsNullOrWhiteSpace(_bootstrapConfig.SplashSceneID))
-                builtIns[_bootstrapConfig.SplashSceneID] = new SplashSceneLifecycle(this, _bootstrapConfig.SplashSceneID);
+            GameLaunchStageEntry[] launchStages = _bootstrapConfig.LaunchStages;
+            if (launchStages != null)
+            {
+                foreach (GameLaunchStageEntry stage in launchStages)
+                {
+                    if (stage != null && stage.Kind == GameLaunchStageKind.Splash && !string.IsNullOrWhiteSpace(stage.SceneID))
+                        builtIns[stage.SceneID] = new SplashSceneLifecycle(this, stage.SceneID);
+                }
+            }
+
             if (!string.IsNullOrWhiteSpace(_bootstrapConfig.TitleSceneID))
                 builtIns[_bootstrapConfig.TitleSceneID] = new TitleSceneLifecycle(this, _bootstrapConfig.TitleSceneID);
             if (!string.IsNullOrWhiteSpace(_bootstrapConfig.GameplaySceneID))

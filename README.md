@@ -31,7 +31,7 @@ The project currently uses Unity `2022.3.62f3`. When switching between Unity 202
 2. Double-click `Assets/GameJam/BuiltIn/Scenes/Scene_Launch.unity` in the Project window.
 3. Press Play. The default startup sequence shows the Splash screen and then opens the Title screen.
 
-Startup parameters such as the entry scene, Splash duration, and transition durations live in `Assets/GameJam/BuiltIn/Config/GameBootstrapConfig.asset`. You can edit them in the Inspector without changing bootstrap code.
+Startup stage list (`Launch Stages`), scene routes, Splash duration, and transition settings live in `Assets/GameJam/BuiltIn/Config/GameBootstrapConfig.asset`. You can view a launch pipeline preview and edit them in the custom Inspector without changing bootstrap code.
 
 To verify a full local build that includes Addressables bundles and a Player, select `Assets/GameJam/Editor/Build/Profiles/Local_ReleasePreview.asset` and click `Local Release Preview` under Local Validation in its Inspector. This runs Luban table validation, Addressables content build, and Player build, and allows uncommitted changes in the working tree.
 
@@ -54,7 +54,7 @@ Runtime is split into three layers: AOT bootstrap, HotUpdate services, and scene
 4. It switches to Splash (no transition cover by default). This is the first streaming scene; `Scene_Launch` is unloaded as soon as this switch succeeds.
 5. After Splash finishes (3 seconds by default), it switches to Title: the title window is opened under the transition cover, and the cover is lifted once the scene is ready.
 
-To skip Splash, either turn off `Enable Splash` in `GameBootstrapConfig` (goes to Title) or set `Initial Scene ID` (switches directly to that scene).
+Launch order is defined by the `Launch Stages` list in `GameBootstrapConfig` (default `Splash` -> `Switch: title`). To jump straight to Gameplay during development, uncheck the Splash stage's `Is Enabled` or set the Switch stage's `Scene ID` to `gameplay`.
 
 ### Scene Switching Rules
 

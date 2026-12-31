@@ -12,11 +12,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b301732beb9012846957c68d582dfe2b, type: 3}
   m_Name: GameBootstrapConfig
   m_EditorClassIdentifier: 
-  splashSceneID: splash
+  launchStages:
+  - kind: 0
+    sceneID: splash
+    transitionStyle: 1
+    isEnabled: 1
+  - kind: 1
+    sceneID: title
+    transitionStyle: 2
+    isEnabled: 1
   titleSceneID: title
   gameplaySceneID: gameplay
-  initialSceneID: 
-  enableSplash: 1
   splashDurationSeconds: 3
   splashSkippable: 1
   sceneRoutes:

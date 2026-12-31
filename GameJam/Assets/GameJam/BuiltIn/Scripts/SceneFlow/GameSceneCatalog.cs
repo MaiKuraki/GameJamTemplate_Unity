@@ -4,48 +4,39 @@ using System.Collections.Generic;
 namespace GameJam.AOT
 {
     /// <summary>
-    /// Validated scene route lookup keyed by logical scene ID. Built-in defaults are overlaid by serialized
-    /// overrides from <see cref="GameBootstrapConfig"/> so custom scenes can be added or relocated without code edits.
+    /// Validated scene route lookup keyed by logical scene ID, built solely from the routes in
+    /// <see cref="GameBootstrapConfig.SceneRoutes"/>. Built-in code defaults are only an Editor authoring template,
+    /// never merged at runtime; deleting a route from the asset removes it from the catalog.
     /// </summary>
     public sealed class GameSceneCatalog
     {
         private readonly Dictionary<string, GameSceneRoute> _byID = new Dictionary<string, GameSceneRoute>(StringComparer.Ordinal);
         private readonly List<GameSceneRoute> _routes = new List<GameSceneRoute>();
 
-        public GameSceneCatalog(IEnumerable<GameSceneRoute> overrides)
+        public GameSceneCatalog(IEnumerable<GameSceneRoute> routes)
         {
-            var merged = new Dictionary<string, GameSceneRoute>(StringComparer.Ordinal);
-            var order = new List<string>();
-
-            foreach (GameSceneRoute route in GameSceneDefaults.CreateSceneRoutes())
+            if (routes != null)
             {
-                merged.Add(route.SceneID, route);
-                order.Add(route.SceneID);
-            }
-
-            if (overrides != null)
-            {
-                var seenOverrides = new HashSet<string>(StringComparer.Ordinal);
-                foreach (GameSceneRoute route in overrides)
+                var seen = new HashSet<string>(StringComparer.Ordinal);
+                foreach (GameSceneRoute route in routes)
                 {
                     ValidateRoute(route);
-                    if (!seenOverrides.Add(route.SceneID))
+                    if (!seen.Add(route.SceneID))
                     {
                         throw new InvalidOperationException($"Duplicate scene route in configuration: '{route.SceneID}'.");
                     }
 
-                    if (!merged.ContainsKey(route.SceneID))
-                        order.Add(route.SceneID);
-                    merged[route.SceneID] = route;
+                    _routes.Add(route);
                 }
             }
 
-            foreach (string sceneID in order)
+            if (_routes.Count == 0)
+                throw new InvalidOperationException("GameBootstrapConfig.sceneRoutes must define at least one scene route.");
+
+            foreach (GameSceneRoute route in _routes)
             {
-                GameSceneRoute route = merged[sceneID];
-                _routes.Add(route);
                 if (route.IsEnabled)
-                    _byID.Add(sceneID, route);
+                    _byID.Add(route.SceneID, route);
             }
 
             ValidateSubSceneReferences();

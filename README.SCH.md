@@ -31,7 +31,7 @@
 2. 在 Project 窗口双击打开 `Assets/GameJam/BuiltIn/Scenes/Scene_Launch.unity`。
 3. 点击编辑器顶部的 Play 进入运行状态。默认流程会依次经过 Splash 展示并进入 Title 界面。
 
-启动入口、Splash 时长、初始场景和转场参数都集中在配置资产 `Assets/GameJam/BuiltIn/Config/GameBootstrapConfig.asset` 中，可以在 Inspector 里直接修改，无需改动引导代码。
+启动阶段列表（Launch Stages）、场景路由、Splash 时长和转场参数都集中在配置资产 `Assets/GameJam/BuiltIn/Config/GameBootstrapConfig.asset` 中，可以在自定义 Inspector 里查看启动管线预览图并直接修改，无需改动引导代码。
 
 本地开发需要验证完整资源包和 Player 流程时，选中 `Assets/GameJam/Editor/Build/Profiles/Local_ReleasePreview.asset`，在 Inspector 的 Local Validation 区域点击 `Local Release Preview` 按钮。该流程包含 Luban 配置表校验、Addressables 内容打包和 Player 构建，并允许工作区存在未提交的改动。只有需要附加调试器或连接 Profiler 时才使用 `Development` 构建选项。
 
@@ -54,7 +54,7 @@
 4. 切换到 Splash（默认无遮罩直切）。这是首个业务场景，切换成功后立即卸载 `Scene_Launch`。
 5. Splash 计时结束（默认 3 秒）后切换到 Title：在遮罩下打开标题窗口并启动场景逻辑，就绪后再揭开遮罩进入交互。
 
-如果 `GameBootstrapConfig` 中填写了 `Initial Scene ID`，启动时跳过 Splash 直接切到指定场景；取消勾选 `Enable Splash` 则不进入 Splash 直接进 Title。
+启动顺序由 `GameBootstrapConfig` 的 `Launch Stages` 列表决定（默认 `Splash` -> `Switch: title`）。开发时想跳过开场直接进 Gameplay，取消勾选 Splash 阶段的 `Is Enabled` 或把 Switch 阶段的 `Scene ID` 选为 `gameplay` 即可。
 
 ### 场景切换规则
 

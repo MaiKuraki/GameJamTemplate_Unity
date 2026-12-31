@@ -24,19 +24,34 @@ namespace GameJam.Runtime
 
         protected virtual IReadOnlyList<ILaunchStage> CreateLaunchStages(GameBootstrapConfig config)
         {
-            if (!string.IsNullOrWhiteSpace(config.InitialSceneID))
+            if (config == null) throw new ArgumentNullException(nameof(config));
+            GameLaunchStageEntry[] entries = config.LaunchStages;
+            if (entries == null || entries.Length == 0)
+                throw new InvalidOperationException("GameBootstrapConfig.LaunchStages is empty; configure at least one launch stage.");
+
+            var stages = new List<ILaunchStage>(entries.Length);
+            for (int i = 0; i < entries.Length; i++)
             {
-                return new ILaunchStage[]
+                GameLaunchStageEntry entry = entries[i];
+                if (entry == null)
+                    throw new InvalidOperationException($"Launch stage at index {i} is null.");
+                if (string.IsNullOrWhiteSpace(entry.SceneID))
+                    throw new InvalidOperationException($"Launch stage at index {i} has an empty Scene ID.");
+
+                switch (entry.Kind)
                 {
-                    new SceneSwitchLaunchStage(config.InitialSceneID, SceneTransitionStyle.Default),
-                };
+                    case GameLaunchStageKind.Splash:
+                        stages.Add(new SplashLaunchStage(entry.SceneID, entry.IsEnabled));
+                        break;
+                    case GameLaunchStageKind.SwitchScene:
+                        stages.Add(new SceneSwitchLaunchStage(entry.SceneID, entry.TransitionStyle, entry.IsEnabled));
+                        break;
+                    default:
+                        throw new InvalidOperationException($"Unsupported launch stage kind '{entry.Kind}' at index {i}.");
+                }
             }
 
-            return new ILaunchStage[]
-            {
-                new SplashLaunchStage(config.SplashSceneID, config.EnableSplash),
-                new SceneSwitchLaunchStage(config.TitleSceneID, SceneTransitionStyle.Simple),
-            };
+            return stages.ToArray();
         }
 
         public async UniTask InitializeAsync(IGameRuntimeEnvironment environment, CancellationToken cancellationToken)

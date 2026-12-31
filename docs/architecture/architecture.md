@@ -36,7 +36,7 @@ Startup begins in `GameBootstrap.Awake` in `Scene_Launch` (`autoBootstrap` is `t
 
 1. Asset initialization: `GameAssetPackageHost.InitializeAsync` creates a private `AddressablesModule` and calls `InitializeAsync(AssetCacheTuning.Automatic)`, initializes the default package `DefaultPackage`, and starts the cache retention scheduler (by default it checks every 30 seconds and evicts idle resources unused for over 180 seconds).
 2. `SceneFlow` port composition:
-   - `GameSceneCatalog` merges built-in routes with `GameBootstrapConfig.sceneRoutes` (entries in config override built-in entries with the same Scene ID; duplicate IDs, empty IDs, empty `SceneRef` values, or invalid SubScene references cause startup errors).
+   - Create `GameSceneCatalog` solely from `GameBootstrapConfig.sceneRoutes` (single source of truth, with no C# default routes merged at runtime; an empty list, duplicate IDs, empty IDs, empty `SceneRef` values, or invalid SubScene references cause startup errors);
    - `GameSceneLeaseProvider` wraps `AssetManagementSceneLeaseProvider` and maps logical Scene IDs to asset locations and labels (scenes load Additive and activate on load).
    - `PersistentSceneProvider` (`RuntimeEmpty` mode) and `SceneRootHost`.
    - `SceneLifecycleBinder` maintains one delegate slot per Scene ID. Rebinding updates the slot's inner reference, and shutdown clears it without unregistering the slot.
@@ -52,13 +52,13 @@ Startup begins in `GameBootstrap.Awake` in `Scene_Launch` (`autoBootstrap` is `t
    6. `GameFoundationHost.InitializeAsync`: instantiates `FoundationEntries` in topological dependency order and registers each root into the persistent scene (see [9.1 Foundation Roots](#91-foundation-roots)).
    7. Creates `GameUIService` (binding `UIRoot`, window asset provider, `UINavigationService`, and context binder), `NotificationService`, `VideoPlayer` (`UnityVideoProvider`), and the application `Timeline`.
    8. Creates `GameFlowService` and `GameSceneTransitionPresenter` (pre-instantiating Simple and GridWipe overlays and keeping them hidden), then binds the presenter via `PresenterBinder.Bind`.
-   9. Registers the built-in `Splash`, `Title`, and `Gameplay` lifecycle classes via `RegisterSceneLifecycle`.
+   9. Registers lifecycles via `RegisterSceneLifecycle`: a `SplashSceneLifecycle` for each Splash stage's scene ID in `LaunchStages`, plus `TitleSceneLifecycle` and `GameplaySceneLifecycle` for `TitleSceneID` and `GameplaySceneID`.
    10. Calls `IGameRuntimeExtension.Configure(IGameContext)` on each extension in order and sets `_initialized = true`.
-5. Launch stages: `app.RunAsync` builds the `ILaunchStage` list via `GameApplication.CreateLaunchStages` and runs it through `GameLaunchPipeline`.
-   - When `config.InitialSceneID` is non-empty, only `SceneSwitchLaunchStage(InitialSceneID)` runs to jump straight to that scene.
-   - By default, `SplashLaunchStage` (skipped if `EnableSplash` is `false`) runs first, followed by `SceneSwitchLaunchStage(TitleSceneID, SceneTransitionStyle.Simple)`.
-   - `SplashLaunchStage` calls `IGameFlow.SwitchToAsync(splashID, SceneTransitionStyle.None)` to enter Splash. The Splash route defaults to `None` (no transition cover). Once this returns `Succeeded`, `GameFlowService` immediately calls the one-time `ReleaseBootstrapSceneAsync()` to unload `Scene_Launch`.
-   - After the switch completes and `SceneFlow` returns to idle, `SplashLaunchStage` calls `SplashSceneLifecycle.PresentAsync` to run the Splash timer (3 seconds by default, driven by `Time.unscaledDeltaTime`, skippable with the configured confirm input). Running this timer outside lifecycle callbacks avoids re-entering `SceneFlow` while it is in `Commit`.
+5. Run launch stages: `app.RunAsync` calls `GameApplication.CreateLaunchStages` to map `GameBootstrapConfig.launchStages` in order into an `ILaunchStage` list executed sequentially by `GameLaunchPipeline` (stages with `IsEnabled == false` are skipped). The default list has two stages: `Splash` (Scene ID `splash`) and `SwitchScene` (Scene ID `title`, style `Simple`). An empty list, an empty stage Scene ID, or an unknown stage kind fails startup.
+   - Entries of kind `Splash` map to `SplashLaunchStage(sceneID, isEnabled)`; entries of kind `SwitchScene` map to `SceneSwitchLaunchStage(sceneID, transitionStyle, isEnabled)`. Stage order and enabled switches are expressed uniformly by the `launchStages` list.
+   - `SplashLaunchStage` calls `IGameFlow.SwitchToAsync(sceneID, SceneTransitionStyle.None)` to enter its configured Splash scene. Once this returns `Succeeded`, `GameFlowService` immediately calls the one-time `ReleaseBootstrapSceneAsync()` to unload `Scene_Launch`.
+   - After the switch completes and `SceneFlow` returns to idle, `SplashLaunchStage` calls `SplashSceneLifecycle.PresentAsync` to run the Splash timer (`SplashDurationSeconds` defaults to 3 seconds, driven by `Time.unscaledDeltaTime`, skippable controlled by `SplashSkippable`). Running this timer outside lifecycle callbacks avoids re-entering `SceneFlow` while it is in `Commit`.
+   - `SceneSwitchLaunchStage` calls `GameFlowService.SwitchToAsync(sceneID, transitionStyle)` to switch to its target scene. A result other than `Succeeded` throws and enters startup failure cleanup. Once all stages finish, `GameBootstrap` enters `Ready`.
    - Finally, Title switches in: `TitleSceneLifecycle.OnInitializeAsync` opens `UIWindowTitle` under the cover, and then the cover lifts.
 6. Ready: once all stages finish and `LifetimeToken` is not cancelled, `GameBootstrap` enters `Ready` and `ReadyTask` completes. Business code can then navigate freely through `IGameFlow`.
 
@@ -312,14 +312,14 @@ If the component is destroyed directly when Play mode stops without running `Shu
 If the new scene only needs SubScenes and preloaded assets as declared in its route and does not need a dedicated lifecycle class, follow these steps:
 
 1. Create or place the `.unity` file under `Assets/GameJam/LiveContent/Scenes/` and make sure it belongs to an Addressables group (folder entry or explicit entry).
-2. Select `Assets/GameJam/BuiltIn/Config/GameBootstrapConfig.asset` in the Project window and click `+` at the end of `Scene Routes` in its Inspector.
-3. Fill in the route fields:
-   - `Scene ID`: logical identifier such as `"level1"` (prefer defining a constant in `GameSceneIDs.cs` when referenced from code).
-   - `Scene`: click the `SceneRef` picker and select the `.unity` file so its location and GUID are filled.
-   - `Transition Style`: cover used when switching to this scene (`Simple`, `GridWipe`, or `None`).
-   - `Sub Scene IDs`: Scene IDs of SubScene routes to load with it (each SubScene should also be a route with `Is Sub Scene` checked).
-   - `Preload Locations`: optional asset locations to preload before the cover lifts.
-   - Keep `Is Sub Scene` unchecked and `Is Enabled` checked.
+2. Select `Assets/GameJam/BuiltIn/Config/GameBootstrapConfig.asset` in the Project window. It uses a custom Inspector (`GameJam/Assets/GameJam/Editor/InspectorDrawer/GameBootstrapConfigEditor.cs`, drawn with UIFramework's `InspectorUiUtility`) with collapsible modules and live validation badges (`VALID`, `N WARN`, or `N ERROR`). The fastest way is to drop (or pick) a `.unity` scene into `Quick Add Scene` at the top of `Scene Flow` -> `Scene Routes`, which creates and expands a complete route in one step. You can also click `+ Add Route`.
+3. Fill in or review the route card fields:
+   - `Scene`: the package `SceneRef` picker. Selecting a `SceneAsset` automatically fills `Runtime Location` via the package `AssetRefLocationResolverRegistry` so it is never left empty. `Runtime Location` remains manually editable for custom addresses.
+   - `Scene ID`: logical identifier such as `"level1"` (prefer defining a constant in `GameSceneIDs.cs` when referenced from code). If empty when picking a Scene, a suggestion is generated from the filename (for example `Scene_Level1` -> `level1`, with numeric suffixes on duplicates). When non-empty, click `Suggest` to regenerate from the scene filename.
+   - Keep `Is Enabled` checked and `Is SubScene` unchecked.
+   - `Transition Style`: cover used when switching to this scene (`Simple`, `GridWipe`, or `None`). SubScene card summaries show `used by:` which main scenes reference them.
+   - Expand `Load Labels & Preload`: `Bucket`, `Tag`, and `Owner` fall back to defaults when empty (summarized on one `Effective Labels` row). Each `SubScene IDs` row is a dropdown limited to enabled SubScene routes, and `+ Add` appends the next unassigned one so you never type IDs by hand. `Preload Locations` is an optional asset address list.
+   - Errors and warnings appear inline on cards (for example duplicate Scene IDs, two routes referencing the same `.unity` file, mismatched or missing `Runtime Location` paths, or SubScene IDs that are not marked `Is SubScene`).
 4. Start the switch from business code:
 
 ```csharp
@@ -508,25 +508,26 @@ Add the window ID string as a constant in `UIWindowName.cs` (for example `public
 Service MonoBehaviours that must stay alive across all scenes (for example a global audio manager or a global object pool host) can be registered as foundation roots:
 
 1. Turn the MonoBehaviour into a prefab and add it to Addressables.
-2. Open `GameBootstrapConfig.asset` and add an entry to `Foundation Entries`:
+2. Open `GameBootstrapConfig.asset`, expand `Foundation Roots`, click `+ Add Entry`, and expand the new card to configure it:
    - `Entry ID`: unique string ID (for example `"audio_manager"`), referenced by `Depends On IDs` of other entries that depend on it.
-   - `Prefab`: select the prefab asset reference.
-   - `Depends On IDs`: foundation IDs that must be created before this one (for example `"eventsystem"` if it needs an EventSystem; separate multiple IDs with commas). Leave empty if there are no dependencies.
+   - `Prefab`: select the prefab asset reference and verify `Runtime Location` below it is non-empty.
+   - `Depends On IDs`: foundation IDs that must be created before this one (for example `"eventsystem"` if it needs an EventSystem; separate multiple IDs with commas, or use the `Pick` button to append from existing entry IDs). Leave empty if there are no dependencies. Using the Editor's `ENABLE_CHEAT` state, the Inspector checks active entries for duplicate IDs, cycles, and missing dependencies, shown as errors or warnings according to `Required`.
    - `Is Enabled`: whether this entry is enabled (checked by default).
    - `Required`: when checked, missing dependencies or load failures abort startup with an error. When unchecked, failures log a warning and skip this entry (and later optional entries depending on it also skip). Leave unchecked for non-essential optional tools.
    - `Requires Cheat`: when checked, the entry is created only when `ENABLE_CHEAT` is defined. Keep it unchecked for normal gameplay foundation services.
 
-### 11.4 Configuring Transitions, Splash, and Initial Scene
+### 11.4 Configuring Launch Stages, Transitions, and Scene Roles
 
-These startup and transition settings can be edited directly on `GameBootstrapConfig.asset`:
+Edit these startup and transition settings in the `Scene Flow` and `Transition Presentation` modules of the `GameBootstrapConfig.asset` custom Inspector:
 
-- `Initial Scene ID`: when non-empty (for example `"gameplay"` or `"title"`), skips Splash and the default Title stage and switches straight to that Scene ID. When empty, uses the default Splash to Title sequence.
-- `Enable Splash`, `Splash Duration Seconds`, `Splash Skippable`: control whether Splash runs, how many seconds it shows (default `3`), and whether a button press can skip it.
-- `Splash Scene ID`, `Title Scene ID`, `Gameplay Scene ID`: logical Scene IDs used for the Splash, Title, and Gameplay scenes. `StartGameAsync` and `ReturnToTitleAsync` read these values.
-- `Simple Enter Duration` / `Simple Exit Duration`: fade in and fade out durations for Simple (seconds, both default `0.25`).
-- `Grid Wipe Enter Duration` / `Grid Wipe Exit Duration`: time for GridWipe to cover the screen and to clear it (seconds, both default `0.5`).
-- `Grid Wipe Loading Delay`: extra delay while GridWipe is fully black before the scene switch proceeds (seconds, default `1`).
-- `Transition Sorting Order`: shared Canvas sorting order for both transition overlays (default `9000`, must satisfy `0 < value < 10000`).
+- `Launch Stages` (in `Scene Flow`): the startup stage list. A node-and-arrow preview diagram above it shows the flow (`Start` -> stage cards -> `Ready`, with disabled stages dimmed as `(off)`). Each stage sets `Stage Kind` (`Splash` or `SwitchScene`), `Scene ID` (`Pick` chooses from enabled main scene routes), `Transition Style` on `SwitchScene` stages, and `Is Enabled`. Use `+ Add Splash`, `+ Add Switch`, `Move Up` / `Move Down`, and `Reset Default` to edit it. To jump straight to Gameplay during development, uncheck the Splash stage and set the Switch stage `Scene ID` to `gameplay`.
+- `Title Scene ID` and `Gameplay Scene ID` (under `Core Navigation Roles`): runtime navigation roles (`ReturnToTitleAsync` and transition-failure recovery use `Title`; `StartGameAsync` uses `Gameplay`). They do not order the launch pipeline.
+- `Duration (Seconds)` and `Skippable` (under `Splash Presentation`): duration in seconds (default `3`) and confirm-to-skip setting for `SplashLaunchStage`. They apply only when an enabled `Splash` stage exists in Launch Stages.
+- `Scene Routes` (under the `Scene Routes` foldout in `Scene Flow`): the single source of truth for the scene catalog, listing all StreamingScenes and `Is SubScene` routes with no hidden merging at runtime. SubScene card summaries show `used by:` which main scenes reference them.
+- `Simple Enter Duration` / `Simple Exit Duration` (in `Transition Presentation`): fade in and fade out durations for Simple (seconds, both default `0.25`).
+- `GridWipe Enter Duration` / `GridWipe Exit Duration` (in `Transition Presentation`): time for GridWipe to cover the screen and to clear it (seconds, both default `0.5`).
+- `GridWipe Loading Delay` (in `Transition Presentation`): display delay while GridWipe is fully covering the screen (seconds, default `1`).
+- `Transition Sorting Order` (in `Transition Presentation`): shared Canvas sorting order for both transition overlays (default `9000`, recommended `0 < value < 10000`). Out-of-range values show a warning and the effective layer range; click `Reset` next to the field to restore `9000`.
 
 To override the transition style for a single call, pass a style argument to the `IGameFlow` method:
 
